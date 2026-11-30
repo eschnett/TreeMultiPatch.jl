@@ -71,10 +71,9 @@ TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_
 ## Repository facts
 
 - Remote: `github.com/eschnett/TreeMultiPatch.jl`, branch `main`.
-  Unregistered; registering is Erik's (M3 in `PLAN.md`). On the branch
-  `eschnett-claude/m21-closed-blocks` `Project.toml` and
-  `test/Project.toml` take TreeAMR from its M21 branch on GitHub through
-  `[sources]`, until TreeAMR releases M21.
+  Registered in General from 0.1.1. TreeAMR comes from General, bounded
+  by `[compat]` alone; a branch that needs an unreleased TreeAMR takes it
+  through `[sources]` until the release, and removes the entry with it.
 - CI (`.github/workflows/CI.yml`) tests on Julia 1.13 in the two tiers
   of every Tree* repository: a pull request runs the Linux cells only,
   serial and at four threads, without coverage; macOS and coverage

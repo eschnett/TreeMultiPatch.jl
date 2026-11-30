@@ -38,9 +38,9 @@ seven-patch ball run on these layouts.
 
 ### M3 — Release
 
-Register TreeMultiPatch (Erik's step). Its `[compat] TreeAMR` is
-`"0.3.1"`, the release that carries TreeAMR's M21 (M4); the `[sources]`
-entry goes once that release is registered.
+Register TreeMultiPatch (Erik's step), 0.1.1 first. Its
+`[compat] TreeAMR` is `"0.3.1"`, the release that carries TreeAMR's M21
+(M4), taken from General.
 
 *Done when* TreeMultiPatch is registered and TreeWaveOLDG and TreeWave
 resolve it.

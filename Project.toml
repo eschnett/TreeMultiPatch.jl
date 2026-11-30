@@ -19,6 +19,3 @@ ForwardDiff = "1"
 MultiFloats = "3.3.2"
 TreeAMR = "0.3.1"
 julia = "1.13"
-
-[sources]
-TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/m21-closed-blocks-infra-ab7b8b"}
