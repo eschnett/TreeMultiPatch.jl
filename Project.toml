@@ -21,4 +21,4 @@ TreeAMR = "0.3"
 julia = "1.13"
 
 [sources]
-TreeAMR = {path = "/Users/eschnett/src/jl/TreeAMR/.claude/worktrees/reverent-payne-9221bc"}
+TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/m21-closed-blocks-infra-ab7b8b"}
