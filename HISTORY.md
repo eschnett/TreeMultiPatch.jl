@@ -9,6 +9,7 @@
 - [Milestones](#milestones)
   - [M1 — The layouts, their maps and atlases](#m1--the-layouts-their-maps-and-atlases)
   - [M21 — Symmetric balls (TreeAMR's M21 step 5)](#m21--symmetric-balls-treeamrs-m21-step-5)
+  - [M5 — Unified states](#m5--unified-states)
 
 ## Origin
 
@@ -149,3 +150,27 @@ face, which closed blocks no longer ask for but do not mind. The suite,
 112,240 assertions, passes against TreeAMR's closed-block M21 checkout,
 the reduced seven-patch ball's interpolated ghosts within 1e-12 of the
 full ball's under all seven symmetries.
+
+### M5 — Unified states
+
+2026-12-01. TreeAMR's rule that every state an application stores is
+unified at all times (Erik's decision that day, replacing the rule that
+a reader settles a state before reading it). This package writes no
+state, so the rule asks nothing of its code; its layouts hold the shared
+points the rule is about, and `unified_tests.jl` checks it on each: the
+annulus, both balls, the seven-patch ball under all seven symmetries and
+the thirteen-patch ball under the bitant, the case where
+TreeGeneralizedHarmonic found the mirror plane halved. Against TreeAMR's
+`main`: `unify!` idempotent, an odd variable exactly zero on every mirror
+plane, and a state unified bit for bit through three RK4 steps ending
+with `unify!(du)`; without it the copies drift apart at the first step
+on every ball, while the annulus's aligned glue keeps them equal. Against
+TreeAMR 0.3.1, from before the fix, the reduced seven-patch and
+thirteen-patch balls' `unify!` was not idempotent and random data kept
+0.44 and 0.47 on `z = 0` after a fill. The *Ties between shells* text
+said the two shells' copies of their common face differ by the
+truncation error, which was true before closed blocks; the copies are
+one number, and the interpolants from either shell differ. TreeAMR
+released them that day as 0.3.3; `[compat] TreeAMR` rose to `"0.3.3"`,
+the `[sources]` entries that had taken its `main` went, and the version
+to 0.1.2.

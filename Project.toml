@@ -1,6 +1,6 @@
 name = "TreeMultiPatch"
 uuid = "7cd1219e-1b18-4d4d-a931-ceef91256e6d"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["Erik Schnetter <schnetter@gmail.com>"]
 
 [deps]
@@ -17,5 +17,5 @@ TreeMultiPatchMultiFloatsExt = "MultiFloats"
 [compat]
 ForwardDiff = "1"
 MultiFloats = "3.3.2"
-TreeAMR = "0.3.1"
+TreeAMR = "0.3.3"
 julia = "1.13"
