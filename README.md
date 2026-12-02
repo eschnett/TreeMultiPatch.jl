@@ -80,7 +80,7 @@ chart_aligned(ball, 9, 11)                # (false, true, false): the radius
 
 ## Status
 
-Version 0.1, unregistered: step 1 of TreeAMR's milestone M20. The layouts
+Version 0.1, registered in General: step 1 of TreeAMR's milestone M20. The layouts
 moved here from TreeWaveOLDG's `src/geometry.jl`, with the balls' shells
 reoriented so that every radial coordinate runs outward. TreeWave's M20
 branch runs the annulus and the seven-patch ball on it; TreeWaveOLDG does

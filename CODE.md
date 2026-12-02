@@ -1,6 +1,6 @@
 # TreeMultiPatch.jl — Design
 
-**Status.** Version 0.1, unregistered. The three layouts, their forests,
+**Status.** Version 0.1, registered in General. The three layouts, their forests,
 maps and atlases are implemented and tested, on the CPU and on Metal: step
 1 of TreeAMR's M20. No application uses the package yet (`PLAN.md`).
 
@@ -23,6 +23,7 @@ maps and atlases are implemented and tested, on the CPU and on Metal: step
   - [The inverse map](#the-inverse-map)
   - [Aligned coordinates](#aligned-coordinates)
 - [Patch properties](#patch-properties)
+- [Unified states](#unified-states)
 - [What stays in the applications](#what-stays-in-the-applications)
 - [Departures from TreeWaveOLDG](#departures-from-treewaveoldg)
 - [Tests](#tests)
@@ -41,10 +42,12 @@ layout costs no TreeAMR release (TreeAMR's `PLAN.md`, M20, "Why a package
 and not TreeAMR").
 
 Dependencies: TreeAMR, through its exports and its public `chart_*`
-functions only, with `[compat] TreeAMR = "0.2.12"`, an ordinary range
-from the first release that declares `chart_aligned` (below, under
-[The atlas](#the-atlas)): a need for an internal would mean the thing
-belongs in TreeAMR, exported.
+functions only, with `[compat] TreeAMR = "0.3.3"`, an ordinary range
+from the first release with the unified rule's `isunified` and the fix
+for a mirror plane at an interpolated glue ([Unified
+states](#unified-states)); `chart_aligned` (below, under [The
+atlas](#the-atlas)) is there since 0.2.12. A need for an internal would
+mean the thing belongs in TreeAMR, exported.
 MultiFloats and ForwardDiff are weak dependencies, for the extensions
 under [Number types](#number-types).
 
@@ -221,9 +224,11 @@ the symmetry keeps (next section).
 A point on the plane `|x| = |y|` outside the cube lies on the face
 between the `x` and the `y` shell, and `chart_locate` must name one.
 TreeAMR interpolates a ghost there from the shell named, and the two
-shells' copies of their common face, each evolved by its own patch
-under closed ownership (TreeAMR's M20), differ by the truncation error;
-the shells' diagonal corner ghosts lie exactly on such ties. So the
+shells' interpolants differ by the truncation error: their copies of the
+common face are one number, stage A's mean, in the working array and in
+every stored state ([Unified states](#unified-states)), but the points
+each interpolates from are its own. The shells' diagonal corner ghosts
+lie exactly on such ties. So the
 discretization has exactly the symmetries of the tie rule, and no rule
 keeps all of the ball's: the mirror `x ↔ y` fixes the plane and swaps
 the two shells. The balls take `ties`:
@@ -400,14 +405,39 @@ that the two are one.
   boundary is the high face along it of every outermost shell.
 - `outer_radius(layout)`: `R1`, or the annulus's `r1`.
 
+## Unified states
+
+Every state an application stores is unified at all times: every copy of
+a shared point holds the value the fill would give it (TreeAMR's rule,
+Erik's decision of 2026-12-01, in TreeAMR's `docs/src/unified.md`). The
+calls are TreeAMR's and the applications': every right-hand side ends
+with `unify!(du, fs, schedule)`, every other writer of a state unifies
+after it writes, and `isunified` checks with zero tolerance. Nothing in
+this package writes a state.
+
+The shared points are the layouts', though: the glues a set is
+interpolated at (`glue = :interpolate`), where every patch holding a
+point keeps a primary of its own and stage A averages them; the reduced
+balls' turned seams; and their mirror planes, where an odd variable is
+zero at every copy, also where the plane meets a glue. That last holds
+from TreeAMR 0.3.3, this package's floor: before it, stage P zeroed only the
+lowest patch's copy there and stage A averaged the zero with the others,
+so every fill halved an odd variable on the plane instead of zeroing it,
+and `unify!` was not idempotent. Under TreeAMR 0.3.1 random data on the
+seven-patch ball `(2, 1)` reduced by the bitant kept 0.44 on `z = 0`
+after a fill at `N = 4`, and 0.47 on the thirteen-patch ball `(2, 1, 1)`;
+both are zero now. `unified_tests.jl` holds the rule on every layout
+([Tests](#tests)).
+
 ## What stays in the applications
 
 The scheme: TreeWaveOLDG's flux coefficients `A_d = S[d] ⋅ S[d]/√g` and
 its per-dimension `jacobian_factor` (the annulus's are its
 `angular_volume` and `radial_volume`), its truncation tables, its
 Cartesian gradient set, its rule that only affine patches refine and the
-refined-cube builder that follows from it; and every application's exact
-solutions, boundary hooks and time-step driver.
+refined-cube builder that follows from it; every application's exact
+solutions, boundary hooks and time-step driver; and keeping its states
+unified ([Unified states](#unified-states)).
 
 ## Departures from TreeWaveOLDG
 
@@ -466,6 +496,7 @@ half a root past a box, and Gauss–Legendre quadrature.
 | `forest_tests.jl` | each forest builds, uniform and refined, and passes its check; keywords pass through, `glue` and `extents` refused; the check refuses other layouts, roots, a cut ring and TreeWaveOLDG's inward glue, at the root level and refined; a glued face is one surface under both maps; the outer boundary is the outermost shells' high faces |
 | `volume_tests.jl` | `√g` integrates to `π(r1² − r0²)` and `4πR³/3` to 1e-13 and 1e-12, the cube to `(2Lc)³`, each layer's shells alike |
 | `symmetric_tests.jl` | every symmetry of the graded seven-patch and the thirteen-patch ball: the forest builds and passes its check, with its patches, mirror labels and turn; every glued face one surface, or a turned one the turn's image of the face across, to 1e-12; every point of the full ball, the removed shells' wedges included, folded into a kept box and carried back by the reported symmetry, to 1e-12; `√g` integrating to the kept share of the volume; plain bits and concrete types; and TreeAMR's interpolated ghosts on the reduced seven-patch ball equal to the full ball's to 1e-12 |
+| `unified_tests.jl` | on the annulus, both balls, the seven-patch ball under every symmetry and the thirteen-patch ball under the bitant, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
 | `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32` |
 
 The kernel test runs on Metal in `Float32` (to 1e-4 of the `Float64`

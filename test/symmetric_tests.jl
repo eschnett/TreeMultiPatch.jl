@@ -94,8 +94,8 @@ end
             "seven-patch" => (; kw...) -> SevenPatchBall(1, 2.5, (2, 2); kw...),
             "thirteen-patch" => (; kw...) -> ThirteenPatchBall(0.75, 2, 4, (4, 2, 3); kw...)]
     # On the plane |x| = |y| the x and the y shell both hold the point, and
-    # a ghost there is interpolated from the one the atlas names, whose copy
-    # of the face differs from the other's by the truncation error. So a
+    # a ghost there is interpolated from the one the atlas names, whose
+    # interpolant differs from the other's by the truncation error. So a
     # run of the ball has only the symmetries of the rule: `:mirror` must
     # commute with the mirrors of x and y, `:turn` with the quarter turn
     # about z, or a reduced ball is not the full one restricted (TreeWave's
