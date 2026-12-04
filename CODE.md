@@ -482,9 +482,19 @@ TreeWaveOLDG's `src/geometry.jl` is the origin. What changed:
 
 ## Tests
 
-`julia --project=. -e 'using Pkg; Pkg.test()'`, about 35 s, or one file
-with `julia --project=test test/runtests.jl atlas_tests`. Each file runs
-on its own after `test/helpers/layouts.jl`, which holds the layouts under
+The suite follows TreeAMR's `TESTING.md`: tiers, a core budget, the
+machine-wide lock, and the layout over processes, all from TreeAMR's
+shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
+includes from the TreeAMR it tests against; `test/test_groups.jl` lists
+every test file with its weight and tier. Every file is in the quick
+tier: the local run took 55 s on the laptop on 2026-12-04, in one
+process, since a suite under a minute is not worth a second one, against
+a budget of five minutes. The gate tier adds the gate's runs:
+`jobs/gate.toml`, bounds-checked at one thread and on four threads, and
+`jobs/gate-gpu.toml`, the kernel test on CUDA. No file starts
+subprocesses, so there is no MPI or thread-independence run.
+
+Each file runs on its own after `test/helpers/layouts.jl`, which holds the layouts under
 test (each at its default shape and at one whose roots differ along every
 dimension, a graded seven-patch ball among them), random points in and
 half a root past a box, and Gauss–Legendre quadrature.
@@ -499,11 +509,16 @@ half a root past a box, and Gauss–Legendre quadrature.
 | `unified_tests.jl` | on the annulus, both balls, the seven-patch ball under every symmetry and the thirteen-patch ball under the bitant, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
 | `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32` |
 
-The kernel test runs on Metal in `Float32` (to 1e-4 of the `Float64`
-values) from an environment that has Metal, since the test environment
-does not (a scratch environment that develops this checkout and adds
-Metal and the test dependencies; stacking the global environment onto
-`test` mixes KernelAbstractions versions):
+The kernel test runs on the CPU backend in the suite, where it must equal
+the host to 4 ulps, since it is the same code on the same libm. On a
+device it runs from an environment that has the device package, since
+the test environment does not (a scratch environment that develops this
+checkout and adds the device package and the test dependencies; stacking
+the global environment onto `test` mixes KernelAbstractions versions):
+on Metal in `Float32`, to 1e-4 of the `Float64` values, and on CUDA, the
+gate's device half, in `Float32` to the same bound and in `Float64` to
+1e-12, since a device's `sin`, `sqrt` and `exp` round differently from
+the host's and the Hessian compounds them:
 
 ```bash
 TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests

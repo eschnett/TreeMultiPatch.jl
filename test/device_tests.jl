@@ -1,11 +1,12 @@
 # The maps inside a KernelAbstractions kernel: every function a ghost
 # fill, a coefficient set or a time step evaluates on a device, against
-# the same functions on the host. The suite runs it on the CPU; with
-# `TREEMULTIPATCH_TEST_BACKEND=metal` and Metal on the load path, in
-# `Float32` on Metal (CODE.md, "Tests"):
+# the same functions on the host. The suite runs it on the CPU in
+# `Float64`; with `TREEMULTIPATCH_TEST_BACKEND=metal` in `Float32` on
+# Metal, and with `cuda` in `Float64` and `Float32` on CUDA (the gate's
+# device half, `jobs/gate-gpu.toml`), from an environment that has the
+# device package (CODE.md, "Tests"):
 #
-#     TREEMULTIPATCH_TEST_BACKEND=metal JULIA_LOAD_PATH="@:@v#.#:@stdlib" \
-#         julia --project=test test/runtests.jl device_tests
+#     TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests
 
 using KernelAbstractions: @kernel, @index, CPU, allocate, synchronize, get_backend
 import KernelAbstractions
@@ -15,12 +16,16 @@ const DEVICE = get(ENV, "TREEMULTIPATCH_TEST_BACKEND", "cpu")
 if DEVICE == "metal"
     using Metal: MetalBackend
     const BACKEND = MetalBackend()
-    const DEVICE_T = Float32
+    const DEVICE_TYPES = (Float32,)             # no hardware Float64
+elseif DEVICE == "cuda"
+    using CUDA: CUDABackend
+    const BACKEND = CUDABackend()
+    const DEVICE_TYPES = (Float64, Float32)
 else
     DEVICE == "cpu" || error("TREEMULTIPATCH_TEST_BACKEND is $DEVICE, and the tests " *
-                             "know cpu and metal")
+                             "know cpu, metal and cuda")
     const BACKEND = CPU()
-    const DEVICE_T = Float64
+    const DEVICE_TYPES = (Float64,)
 end
 
 # A nested tuple as one flat tuple, by recursion that compiles away.
@@ -51,11 +56,11 @@ end
     end
 end
 
-@testset "The maps run in a kernel on $DEVICE: $name" for (name, layout) in LAYOUTS
+@testset "The maps run in a kernel on $DEVICE: $name, $T" for (name, layout) in LAYOUTS,
+                                                              T in DEVICE_TYPES
     # A map that allocates, reads a global, or calls a function the device
     # does not compile (`sincos`'s Float64 reduction on Metal), or a layout
     # that is not isbits.
-    T = DEVICE_T
     L = typeof(layout).name.wrapper{T}(layout)
     @test isbits(L)
     rng = Xoshiro(31)
@@ -82,8 +87,15 @@ end
     @test maximum(abs.(got[(K - D + 1):K, :] .- reduce(hcat, collect.(ξs)))) <=
           100 * eps(T) * maximum(patch_roots(layout, 1))
     scale = max.(1, abs.(ref))
-    if T == Float64
+    if BACKEND isa CPU
+        # The same code on the same libm: the kernel is the host.
         @test maximum(abs.(got .- host) ./ scale) <= 4eps(T)
+    elseif T == Float64
+        # A device's `sin`, `sqrt` and `exp` are within a few ulps of the
+        # host's, not equal to them, and the Hessian compounds them; what
+        # matters is that the map is still the map to well past any
+        # stencil's truncation error.
+        @test maximum(abs.(got .- ref) ./ scale) <= 1e-12
     else
         # A device's own `sin`, `sqrt` and `exp` round differently from the
         # host's; what matters is that they are the map to Float32's

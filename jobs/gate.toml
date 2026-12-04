@@ -1,0 +1,58 @@
+# The gate (TreeAMR's TESTING.md, "Gate, on a cluster"): the gate tier of
+# the suite on one CPU node, two ways side by side, on the head commit of
+# a pull request before it is merged. `ci/gate.sh` snapshots the commit,
+# submits this spec and `jobs/gate-gpu.toml`, and posts the result as the
+# commit status `gate`; by hand:
+#
+#     simlaunch snapshot . --study <study> --rev <commit>
+#     simlaunch prepare <study> --site symmetry --spec jobs/gate.toml
+#     simlaunch submit <study> jobs/gate.toml --site symmetry
+#
+# The budget is ten minutes of run time; the job asks for twenty, since a
+# short job is backfilled sooner. Each run sizes itself by its
+# `TREE_TEST_CORES`; the suite is under a minute, one process, so a few
+# cores each is plenty. TreeMultiPatch has no MPI test, so there is no
+# third run.
+name = "gate"
+description = "TreeMultiPatch's gate tier: bounds-checked at one thread, and on threads"
+env = "test"
+mode = "parallel"
+
+[vars]
+TREEMULTIPATCH_TEST_TIER = "gate"
+
+[site.symmetry]                     # one AMD node, 64 cores
+julia = "1.13"                      # the project's floor, on Symmetry only
+time = "20:00"
+
+[site.trillium]
+time = "20:00"
+
+[site.fir]
+time = "20:00"
+
+[site.nibi]
+time = "20:00"
+
+# The whole tier under forced bounds checks, at one thread.
+[[run]]
+label = "bounds"
+cmd = "test/runtests.jl"
+threads = 1
+julia_args = ["--check-bounds=yes"]
+vars = { TREE_TEST_CORES = "4" }
+
+# The whole tier on four threads: the device test's kernels on
+# KernelAbstractions' CPU backend spread a launch over the threads there
+# are, and the ghost fills of `symmetric_tests.jl` and `unified_tests.jl`
+# run TreeAMR's threaded loops.
+[[run]]
+label = "threads"
+cmd = "test/runtests.jl"
+threads = 4
+vars = { TREE_TEST_CORES = "8" }
+
+# One line a run, for `ci/gate.sh`: the run's last line says whether it
+# passed and how long it took.
+[after]
+cmd = "for d in $SIMLAUNCH_JOBDIRS; do echo \"gate $(basename \"$(dirname \"$d\")\"): $(grep -h '^TreeMultiPatch tests, ' \"$d\"/output.log | tail -1)\"; done"

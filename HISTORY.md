@@ -6,6 +6,7 @@
 - [Layouts](#layouts)
 - [The maps](#the-maps)
 - [The atlas](#the-atlas)
+- [Tests](#tests)
 - [Milestones](#milestones)
   - [M1 — The layouts, their maps and atlases](#m1--the-layouts-their-maps-and-atlases)
   - [M21 — Symmetric balls (TreeAMR's M21 step 5)](#m21--symmetric-balls-treeamrs-m21-step-5)
@@ -88,6 +89,33 @@ function of this package that no glue schedule calls. TreeAMR 0.2.12,
 registered that day, declares it; the floor is now 0.2.12, and the
 conditional import and the test's branch for a TreeAMR without it are
 gone.
+
+## Tests
+
+On 2026-12-04, at Erik's request, the suite moved to the tiers and runs
+of TreeAMR's `TESTING.md`, taking its layout, tiers and lock from
+TreeAMR's shared test code (in TreeAMR from 0.3.4, the bound
+`test/Project.toml` now sets; the package itself still accepts 0.3.3).
+Before, `runtests.jl` included every file in one process, about 35 s,
+and CI ran it in every cell: a pull request in two Linux cells, at one
+thread and at four (1–3 min a job on GitHub). Now:
+
+- **Every file is in the quick tier**, and the suite runs in one process,
+  55 s on the laptop: under a minute is not worth a second process,
+  which would compile the layouts again.
+- **CI** runs the quick tier on a pull request and on `main` in one job,
+  and the gate tier on a daily schedule (when `main` changed, and every
+  Monday) on Linux at one and four threads, macOS and a coverage cell on
+  Linux without forced bounds checks. The four-thread cell moved from
+  the pull request to the schedule and the gate.
+- **The gate**, `jobs/gate.toml` (bounds-checked, and on four threads)
+  and `jobs/gate-gpu.toml`, submitted and collected by `ci/gate.sh`,
+  which runs TreeAMR's script on this repository.
+- **The kernel test learned CUDA**, in `Float64` and `Float32`, for the
+  gate's device half: before, it knew the CPU and Metal, and no device
+  ran it in `Float64`. On a device, `Float64` is compared with the host's
+  `Float64` values to 1e-12, not to 4 ulps of the host's run, which only
+  the CPU backend, running the host's own libm, can promise.
 
 ## Milestones
 
