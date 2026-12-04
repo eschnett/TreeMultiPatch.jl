@@ -30,24 +30,54 @@ physics.
 
 ## Commands
 
-The suite, about 35 s:
+The tests run in tiers, each within a budget, by the rules of TreeAMR's
+`TESTING.md`, which hold for every Tree* repository; `CODE.md`, "Tests",
+says what is in which tier here. The tier variable is
+`TREEMULTIPATCH_TEST_TIER` (`quick` unless set; `gate`, `full`). A run
+sizes itself by its core budget (`TREE_TEST_CORES`, three unless set),
+never by the machine, and takes the machine-wide test lock, waiting for
+it while another run holds it. The layout over processes, the tiers and
+the lock are TreeAMR's shared test code, `test/shared/TreeTests.jl`,
+which `runtests.jl` includes from the TreeAMR it tests against.
+
+**Before opening a pull request, run the local run**: the quick tier,
+one process of one thread (55 s; the budget is 5 min):
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
+JULIA_NUM_PRECOMPILE_TASKS=3 julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-One file or several, after the helpers:
+One file or several, after the helpers, in one process:
 
 ```bash
 julia --project=test test/runtests.jl atlas_tests
 ```
 
-The kernel test on Metal, from a scratch environment that develops this
-checkout and adds Metal, KernelAbstractions and the test dependencies
+The local run's device half: the kernel test on Metal, from a scratch
+environment that develops this checkout and adds Metal and the test
+dependencies; the test environment must not gain a device package
 (`CODE.md`, "Tests"):
 
 ```bash
 TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests
+```
+
+**Before a merge, the gate**: the gate tier on a cluster, on the pull
+request's head commit, as `jobs/gate.toml` (a CPU node: bounds-checked,
+and on threads) and `jobs/gate-gpu.toml` (the kernel test on CUDA, in
+`Float64` and `Float32`). `ci/gate.sh` finds TreeAMR's script in the
+test environment, which must be instantiated, and runs it on this
+repository: it snapshots the commit, submits both and reports; with
+`--post` it sets the commit status `gate`, which a session may do on the
+head commit of a pull request it opened and nowhere else. `TESTING.md`
+is the standing answer for these jobs:
+
+```bash
+ci/gate.sh submit --site symmetry --post
+```
+
+```bash
+ci/gate.sh collect --site symmetry --post
 ```
 
 ## Rules and sharp edges
@@ -79,13 +109,16 @@ TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_
   Registered in General from 0.1.1. TreeAMR comes from General, bounded
   by `[compat]` alone; a branch that needs an unreleased TreeAMR takes it
   through `[sources]` until the release, and removes the entry with it.
-- CI (`.github/workflows/CI.yml`) tests on Julia 1.13 in the two tiers
-  of every Tree* repository: a pull request runs the Linux cells only,
-  serial and at four threads, without coverage; macOS and coverage
-  (Codecov, through the `CODECOV_TOKEN` secret) run on `main`, weekly
-  and on dispatch. So run the suite locally before opening a pull
-  request. TagBot (`TagBot.yml`) tags each registered version and needs
+- CI (`.github/workflows/CI.yml`) tests on Julia 1.13. A pull request
+  and a push to `main` run the quick tier on Linux, bounds checks forced,
+  in one job; the gate tier, macOS (arm64) and coverage (Codecov, through
+  the `CODECOV_TOKEN` secret) run on a schedule, daily when `main`
+  changed and every Monday, and Markdown-only changes run nothing
+  (`HISTORY.md`, "Tests"). So **run the local run before opening a pull
+  request**, which is the arm64 run the pull request does not get, **and
+  the gate before it is merged** ("Commands"). TagBot (`TagBot.yml`) tags each registered version and needs
   a write deploy key behind the `DOCUMENTER_KEY` secret, as in TreeAMR.
 - `Manifest.toml` files are gitignored; `test/Project.toml` locates the
-  package through `[sources]`.
+  package through `[sources]`, and bounds TreeAMR from 0.3.4, the first
+  release that ships the shared test code.
 - Julia 1.13, the floor of every Tree* package.
