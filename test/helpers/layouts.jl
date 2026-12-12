@@ -18,8 +18,9 @@ const chart_hessian = TreeAMR.chart_hessian
 const chart_locate = TreeAMR.chart_locate
 
 # Each layout at its default shape and at one whose roots differ along
-# every dimension, a graded seven-patch ball among them, so that a
-# confusion of `n` and `m` or of the shells' dimensions shows.
+# every dimension, a graded seven-patch ball and a graded shell among
+# them, so that a confusion of `n` and `m` or of the shells' dimensions
+# shows.
 const LAYOUTS = [
     "annulus (2, 1)" => PolarAnnulus(1, 2, (2, 1)),
     "annulus (3, 2)" => PolarAnnulus(0.5, 2.25, (3, 2)),
@@ -27,9 +28,17 @@ const LAYOUTS = [
     "seven-patch (3, 2), graded" => SevenPatchBall(1, 2.5, (3, 2); grading=0.7),
     "thirteen-patch (2, 1, 1)" => ThirteenPatchBall(1, 2, 3, (2, 1, 1)),
     "thirteen-patch (4, 2, 3)" => ThirteenPatchBall(0.75, 2, 4, (4, 2, 3)),
+    "six-patch shell (2, 1)" => SixPatchShell(1, 2, (2, 1)),
+    "six-patch shell (3, 2), graded" => SixPatchShell(0.5, 2.25, (3, 2); grading=0.7),
 ]
 
 dimension(::PatchLayout{D}) where {D} = D
+
+# The layouts with a cube, patch 1, whose map is affine.
+hascube(layout) = layout isa Union{SevenPatchBall,ThirteenPatchBall}
+
+# The volume between the inner and the outer sphere.
+domain_volume(layout) = 4π * (outer_radius(layout)^3 - inner_radius(layout)^3) / 3
 
 # How far past its box a map must hold: half a root, four spacings at
 # `N = 8` and more than any ghost region at the sizes the applications run.

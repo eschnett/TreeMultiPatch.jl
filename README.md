@@ -19,7 +19,7 @@ package.
 
 ## What it provides
 
-Three layouts:
+Four layouts:
 
 - `PolarAnnulus(r0, r1, (n₁, n₂))`: the annulus `r0 ≤ r ≤ r1` as a ring of
   four patches in polar coordinates;
@@ -27,7 +27,10 @@ Three layouts:
   and six shells that blend its faces into the sphere;
 - `ThirteenPatchBall(Lc, Rm, R1, (n, m, m′))`: the seven-patch ball out to
   `|x| = Rm` and six shells around it whose radial coordinate is the
-  radius.
+  radius;
+- `SixPatchShell(R0, R1, (n, m); grading)`: the shell `R0 ≤ |x| ≤ R1`, a
+  ball with a ball excised, as six shells over the faces of a cube whose
+  radial coordinate is the radius.
 
 For each, the forest (`layout_forest`) and the check that a forest is that
 layout (`check_layout`); the map, its Jacobian and second derivatives
@@ -36,12 +39,12 @@ area vectors `S[d] = √g ∇ξ^d` (`patch_frame`), and the largest logical
 speed of light (`logical_speed`); the inverse map (`chart_locate`) and the
 coordinates that coincide across a glue (`chart_aligned`); and the patch
 properties a scheme asks for (`affine_patch`, `affine_map`,
-`factored_volume`, `radial_dimension`, `outer_radius`). A layout is
+`factored_volume`, `radial_dimension`, `inner_radius`, `outer_radius`). A layout is
 `isbits` and is TreeAMR's atlas itself. The maps are generic in the number
 type (Float32 on a device, `Float64x2`, `BigFloat`, ForwardDiff's duals)
 and defined past each patch's box, where a ghost across a glue sits.
 
-Each ball also comes reduced by a symmetry, `symmetry = :octant` and the
+Each ball, and the shell, also comes reduced by a symmetry, `symmetry = :octant` and the
 like — mirror planes through the axes and turns about `z` by 90° and 180°,
 for a spinning black hole at the centre — as a `SymmetricBall` whose atlas
 folds every point of the full ball (TreeAMR's M21).

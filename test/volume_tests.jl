@@ -10,6 +10,9 @@
     if layout isa PolarAnnulus
         @test sum(vols) ≈ π * (layout.r1^2 - layout.r0^2) rtol = 1e-13
         @test all(v -> v ≈ sum(vols) / 4, vols)
+    elseif layout isa SixPatchShell
+        @test sum(vols) ≈ domain_volume(layout) rtol = 1e-12
+        @test all(v -> v ≈ vols[1], vols)
     else
         @test sum(vols) ≈ 4π * layout.R1^3 / 3 rtol = 1e-12
         @test vols[1] ≈ (2layout.Lc)^3 rtol = 1e-13

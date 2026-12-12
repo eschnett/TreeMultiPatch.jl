@@ -51,6 +51,7 @@ npatches(::PolarAnnulus) = 4
 patch_roots(a::PolarAnnulus, p) = a.roots
 layout_name(::PolarAnnulus) = "the four-patch annulus"
 outer_radius(a::PolarAnnulus) = a.r1
+inner_radius(a::PolarAnnulus) = a.r0
 radial_dimension(::PolarAnnulus, p) = 2
 
 function layout_glue(::PolarAnnulus)

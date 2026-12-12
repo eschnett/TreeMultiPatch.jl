@@ -134,16 +134,19 @@ end
         end
     end
     # The factorizations each layout declares: the thirteen-patch ball's
-    # outer shells and the annulus's patches, along their radius.
+    # outer shells, the six-patch shell's and the annulus's patches, along
+    # their radius.
     if layout isa ThirteenPatchBall
         @test [factored_volume(layout, p) for p in 1:13] ==
               [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3]
+    elseif layout isa SixPatchShell
+        @test [factored_volume(layout, p) for p in 1:6] == [1, 1, 2, 2, 3, 3]
+        @test all(p -> angular_class(layout, p) == 1, 1:6)
     elseif layout isa PolarAnnulus
         @test all(p -> factored_volume(layout, p) == 2, 1:4)
     else
         @test all(p -> factored_volume(layout, p) == 0, 1:7)
     end
-    @test factored_volume(layout, 1) == (layout isa PolarAnnulus ? 2 : 0)
 end
 
 @testset "The logical speed is √λ_max of the inverse metric: $name" for (name, layout) in LAYOUTS
@@ -158,7 +161,7 @@ end
         λ = maximum(eigvals(Symmetric(Matrix(K * K'))))
         @test logical_speed(layout, ξ, p) ≈ sqrt(λ) rtol = 1e-12
     end
-    if !(layout isa PolarAnnulus)
+    if hascube(layout)
         n = layout.roots[1]
         @test logical_speed(layout, (0.3, 0.7, 1.1), 1) == n / (2layout.Lc)
     end
@@ -168,8 +171,8 @@ end
     # An affine map that places the cube's nodes off its chart_map, which a
     # scheme working in physical coordinates in the cube would misplace.
     D = dimension(layout)
-    if layout isa PolarAnnulus
-        @test !any(p -> affine_patch(layout, p), 1:4)
+    if !hascube(layout)
+        @test !any(p -> affine_patch(layout, p), 1:npatches(layout))
         @test_throws "has no affine map" affine_map(layout, 1)
         return
     end
@@ -188,7 +191,7 @@ end
     # sphere on its low face.
     for (name, layout) in LAYOUTS
         layout isa PolarAnnulus && continue
-        for p in 2:npatches(layout)
+        for p in (hascube(layout) ? 2 : 1):npatches(layout)
             k = radial_dimension(layout, p)
             n = patch_roots(layout, p)
             ξ = ntuple(d -> d == k ? 0.5 : n[d] / 2, 3)
@@ -196,11 +199,15 @@ end
             x = chart_map(layout, ξ, p)
             @test sum(J[i][k] * x[i] for i in 1:3) > 0
         end
-        @test radial_dimension(layout, 1) == 0
+        hascube(layout) && @test radial_dimension(layout, 1) == 0
     end
     a = PolarAnnulus(1, 2, (2, 1))
     @test all(p -> radial_dimension(a, p) == 2, 1:4)
-    @test outer_radius(a) == 2
+    @test (inner_radius(a), outer_radius(a)) == (1, 2)
+    s = SixPatchShell(0.5, 2.25, (3, 2))
+    @test [radial_dimension(s, p) for p in 1:6] == [1, 1, 2, 2, 3, 3]
+    @test (inner_radius(s), outer_radius(s)) == (0.5, 2.25)
+    @test inner_radius(SevenPatchBall(1, 3, (2, 2))) == 0
 end
 
 @testset "The constructors refuse what does not map one to one" begin
@@ -215,4 +222,9 @@ end
     @test_throws "the middle radius Rm" ThirteenPatchBall(1, 1.5, 3, (2, 1, 1))
     @test_throws "must exceed the middle radius" ThirteenPatchBall(1, 2, 2, (2, 1, 1))
     @test_throws "roots = (n, m, m′)" ThirteenPatchBall(1, 2, 3, (2, 1))
+    @test_throws "0 < R0 < R1" SixPatchShell(2, 1, (2, 1))
+    @test_throws "0 < R0 < R1" SixPatchShell(0, 1, (2, 1))
+    @test_throws "positive number of roots" SixPatchShell(1, 2, (2, 0))
+    @test_throws "must be finite" SixPatchShell(1, 2, (2, 1); grading=NaN)
+    @test_throws "roots = (n, m)" SixPatchShell(1, 2, (2, 1, 1))
 end

@@ -1,6 +1,6 @@
 # The balls reduced by a symmetry (TreeAMR's M21): a half, a quarter or an
-# eighth of a seven- or thirteen-patch ball, under mirror planes through
-# the coordinate axes and turns about `z`. A reduced ball is sub-boxes of
+# eighth of a seven- or thirteen-patch ball or of the six-patch shell,
+# under mirror planes through the coordinate axes and turns about `z`. A reduced ball is sub-boxes of
 # the full ball's patches, cut at their mid-planes, with the full maps:
 # each reduced patch names a patch of the full ball and the offset of its
 # box there, so its own box starts at 0 as every layout's does, and every
@@ -43,9 +43,9 @@ cut_axes(mirrors, turn) =
 """
     SymmetricBall
 
-A seven- or thirteen-patch ball reduced by a symmetry, as
-`SevenPatchBall(…; symmetry)` and `ThirteenPatchBall(…; symmetry)` build
-it (TreeAMR's M21): the part of the ball on the positive side of each
+A seven- or thirteen-patch ball or the six-patch shell reduced by a
+symmetry, as `SevenPatchBall(…; symmetry)`, `ThirteenPatchBall(…;
+symmetry)` and `SixPatchShell(…; symmetry)` build it (TreeAMR's M21): the part of the ball on the positive side of each
 mirror plane and of each turn's cut, as sub-boxes of the full ball's
 patches with the full maps. A patch of the full ball that the reduction
 leaves nothing of — a shell over a cut-away face — is dropped, and the
@@ -53,8 +53,9 @@ others are numbered in the full ball's order. `layout_forest` gives the
 reduced patches their mirror faces, label `a` on the cut normal to `x_a`,
 and glues each turn's seam by turned entries, declaring the turn's plane
 `(1, 2)`; `chart_locate` folds any point of the full ball into the
-reduced one and reports the symmetry that carries it back. The cube's
-roots `n` must be even, so that its mid-planes are root boundaries.
+reduced one and reports the symmetry that carries it back. The roots
+`n` across the cube and the shells must be even, so that their mid-planes
+are root boundaries.
 
 `full` is the ball a run of the reduced one is the restriction of. Its
 `ties` must be a rule the symmetry keeps, `:turn` under a quarter turn,
@@ -83,8 +84,9 @@ function symmetric(full::PatchLayout{3,T}, name::Symbol) where {T}
         "$(repr(symmetry_ties(name)))"))
     n = full.roots[1]
     iseven(n) || throw(ArgumentError(
-        "symmetry = :$name cuts the cube at its mid-planes, which are root boundaries " *
-        "only for an even number of roots across it, got n = $n"))
+        "symmetry = :$name cuts the patches of $(layout_name(full)) at their " *
+        "mid-planes across the cube's faces, which are root boundaries only for an " *
+        "even number of roots across, got n = $n"))
     patches, offsets = Int8[], NTuple{3,Int}[]
     for P in 1:npatches(full)
         k, s, _ = ball_shell(full, P)
@@ -105,6 +107,7 @@ function layout_name(b::SymmetricBall)
     return "the $(names[(b.mirrors, Int(b.turn))]) of $(layout_name(b.full))"
 end
 outer_radius(b::SymmetricBall) = outer_radius(b.full)
+inner_radius(b::SymmetricBall) = inner_radius(b.full)
 
 # The full patch of reduced patch `p`, and `ξ` in the full patch's
 # coordinates.

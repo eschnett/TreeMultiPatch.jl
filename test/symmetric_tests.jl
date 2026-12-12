@@ -1,6 +1,7 @@
-# The balls reduced by a symmetry (TreeAMR's M21, step 5): their forests,
-# their glue, the atlas's fold of every point of the full ball, their
-# volumes, and TreeAMR's ghosts across them against the full ball's.
+# The balls and the six-patch shell reduced by a symmetry (TreeAMR's M21,
+# step 5): their forests, their glue, the atlas's fold of every point of
+# the full ball, their volumes, and TreeAMR's ghosts across them against
+# the full ball's.
 
 const SYMMETRY_NAMES = (:bitant, :quadrant, :octant, :quarter, :half, :quarter_bitant,
                         :half_bitant)
@@ -9,7 +10,10 @@ const SYMMETRIC_BALLS = [
                                                                     grading=0.7,
                                                                     symmetry=symmetry),
     "thirteen-patch (4, 2, 3)" => (; symmetry) -> ThirteenPatchBall(0.75, 2, 4, (4, 2, 3);
-                                                                     symmetry=symmetry)]
+                                                                     symmetry=symmetry),
+    "six-patch shell (2, 3), graded" => (; symmetry) -> SixPatchShell(1, 2.5, (2, 3);
+                                                                       grading=0.5,
+                                                                       symmetry=symmetry)]
 
 # The physical symmetry of a fold, `x = R^r F x′`: `F` the mirrors by axis,
 # `R` the quarter turn about `z` taking `e_1` to `e_2`.
@@ -29,8 +33,8 @@ end
 
 @testset "A reduced ball's forest builds and is its layout: $name, $sym" for
         (name, make) in SYMMETRIC_BALLS, sym in SYMMETRY_NAMES
-    # The patches a reduction keeps — the cube and every shell but those
-    # over a cut-away face — their boxes, mirror faces and glue: a forest
+    # The patches a reduction keeps — the cube, if any, and every shell but
+    # those over a cut-away face — their boxes, mirror faces and glue: a forest
     # TreeAMR refuses, or one `check_layout` finds otherwise glued, would
     # put a ghost somewhere else.
     b = make(; symmetry=sym)
@@ -38,7 +42,7 @@ end
     mirrors, turn = TreeMultiPatch.symmetry_parts(sym)
     cut = TreeMultiPatch.cut_axes(mirrors, turn)
     layers = full isa ThirteenPatchBall ? 2 : 1
-    @test npatches(b) == 1 + layers * (6 - count(cut))
+    @test npatches(b) == hascube(full) + layers * (6 - count(cut))
     forest = layout_forest(b; N=8)
     @test check_layout(b, forest) === nothing
     @test TreeAMR.patch_turn(forest) === (turn == 0 ? nothing : ((1, 2), turn == 2))
@@ -92,7 +96,8 @@ end
 @testset "A point between the x and y shells goes where the ball's ties say: $name" for
         (name, make) in [
             "seven-patch" => (; kw...) -> SevenPatchBall(1, 2.5, (2, 2); kw...),
-            "thirteen-patch" => (; kw...) -> ThirteenPatchBall(0.75, 2, 4, (4, 2, 3); kw...)]
+            "thirteen-patch" => (; kw...) -> ThirteenPatchBall(0.75, 2, 4, (4, 2, 3); kw...),
+            "six-patch shell" => (; kw...) -> SixPatchShell(1, 2.5, (2, 3); kw...)]
     # On the plane |x| = |y| the x and the y shell both hold the point, and
     # a ghost there is interpolated from the one the atlas names, whose
     # interpolant differs from the other's by the truncation error. So a
@@ -109,7 +114,7 @@ end
         @test TreeMultiPatch.ball_ties(b) === ties
         @test TreeMultiPatch.ball_ties(typeof(b).name.wrapper{Float32}(b)) === ties
         for _ in 1:50
-            a = 1.05 + 0.3rand(rng)      # past both cubes, inside both spheres
+            a = 1.05 + 0.3rand(rng)      # past both cubes, between the shell's spheres
             sx, sy = rand(rng, (-1, 1)), rand(rng, (-1, 1))
             x = (sx * a, sy * a, (2rand(rng) - 1) * a)
             k, s = shell(b, x)
@@ -140,19 +145,24 @@ end
     # removes, changes the volume.
     b = make(; symmetry=sym)
     vol = sum(p -> patch_volume(b, p, 12), 1:npatches(b))
-    @test vol ≈ kept_share(sym) * 4π * b.full.R1^3 / 3 rtol = 1e-11
+    @test vol ≈ kept_share(sym) * domain_volume(b) rtol = 1e-11
 end
 
-@testset "Interpolated ghosts on a reduced ball are the full ball's: $sym" for
+@testset "Interpolated ghosts on a reduced ball are the full ball's: $name, $sym" for
+        (name, make) in [
+            "seven-patch" => sym -> SevenPatchBall(1.0, 3.0, (2, 1); symmetry=sym),
+            "six-patch shell" => sym -> SixPatchShell(1.0, 3.0, (2, 1); symmetry=sym)],
         sym in SYMMETRY_NAMES
     # TreeAMR's whole M21 on a real layout: a vertex set interpolated across
-    # the seven-patch ball's kinked glues, over the reduced ball with its
-    # mirror faces and turned seams, filled from data with every symmetry,
-    # against the full ball's fill at the same points. The edge ghosts
-    # folded through the atlas, the turned copies, the corners at the turn's
-    # axis, the axis projected and stage A over classes of exact copies must
-    # all give the full ball's values, to rounding.
-    b = SevenPatchBall(1.0, 3.0, (2, 1); symmetry=sym)
+    # the seven-patch ball's kinked glues, or the shell's glues aligned along
+    # the radius alone, over the reduced ball with its mirror faces and
+    # turned seams, filled from data with every symmetry, against the full
+    # ball's fill at the same points. The edge ghosts folded through the
+    # atlas, the turned copies, the corners at the turn's axis (in the cube,
+    # or on the `z` shells, which meet it with no cube there), the axis
+    # projected and stage A over classes of exact copies must all give the
+    # full ball's values, to rounding.
+    b = make(sym)
     full = b.full
     mirrors, turn = TreeMultiPatch.symmetry_parts(sym)
     s(x) = cos(x[1]) + cos(x[2]) + cos(1.3x[3]) + x[1]^2 * x[2]^2

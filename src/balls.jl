@@ -8,7 +8,7 @@
 # Each shell's map has the form `x = (A + B/|f|) f`, with `f = Lc c` the
 # point of the cube's face over which `ξ` lies, `c_k = s`, `c_j = 2ξ_j/n
 # - 1` across it, and `A`, `B` functions of the radial coordinate `ξ_k`
-# alone (`blended_profile`, `outer_profile`). So `x` is parallel to `f`,
+# alone (`blended_profile`, `radius_profile`). So `x` is parallel to `f`,
 # which is what inverts the map in closed form, and one routine
 # differentiates every shell (`shell_jacobian`, `shell_hessian`).
 
@@ -54,21 +54,27 @@ end
 # `ρ = (e^{αη} - 1)/(e^α - 1)`, `ρ = η` for `α = 0`. Past the box `η < 0`
 # reaches into the cube and `η > 1` beyond the sphere.
 @inline function blended_profile(ξk, m, R, α)
-    η = ξk / m
-    if iszero(α)
-        ρ, ρ′, ρ″ = η, one(η), zero(η)
-    else
-        E = exp(α) - 1
-        e = exp(α * η)
-        ρ, ρ′, ρ″ = (e - 1) / E, α * e / E, α^2 * e / E
-    end
+    ρ, ρ′, ρ″ = graded(ξk / m, α)
     return (1 - ρ, -ρ′ / m, -ρ″ / m^2, ρ * R, R * ρ′ / m, R * ρ″ / m^2)
 end
 
-# The outer shell's `A = 0` and `B = r = Rm + (R1 - Rm)ξ_k/m′`, the radius.
-@inline function outer_profile(ξk, m′, Rm, R1)
+# The grading `ρ = (e^{αη} - 1)/(e^α - 1)` of `η` with its first and
+# second derivatives, `ρ = η` for `α = 0`, and its inverse.
+@inline function graded(η, α)
+    iszero(α) && return η, one(η), zero(η)
+    E = exp(α) - 1
+    e = exp(α * η)
+    return (e - 1) / E, α * e / E, α^2 * e / E
+end
+@inline ungraded(ρ, α) = iszero(α) ? ρ : log(1 + ρ * (exp(α) - 1)) / α
+
+# A shell whose `A = 0` and `B = r = R0 + (R1 - R0)ρ(ξ_k/m)`, the radius,
+# graded by `α`: the thirteen-patch ball's outer shells (`α = 0`) and the
+# six-patch shell.
+@inline function radius_profile(ξk, m, R0, R1, α)
     z = zero(ξk)
-    return (z, z, z, Rm + (R1 - Rm) * (ξk / m′), (R1 - Rm) / m′, z)
+    ρ, ρ′, ρ″ = graded(ξk / m, α)
+    return (z, z, z, R0 + (R1 - R0) * ρ, (R1 - R0) * ρ′ / m, (R1 - R0) * ρ″ / m^2)
 end
 
 @inline shell_position(f, A, B) =
@@ -123,19 +129,35 @@ end
 # `y` have the same sign and to `y` where not (`turnties = true`).
 @inline function ball_face(x, Lc, n, turnties::Bool)
     R = typeof(Lc)
+    k = largest_dimension(x, turnties)
+    axk = abs(x[k])
+    if axk <= Lc
+        ξ = ntuple(j -> clamp((x[j] + Lc) / (2Lc / n), zero(R), convert(R, n)), Val(3))
+        return true, ξ, k, 1, axk, axk
+    end
+    ξ, s, nc = face_point(x, k, n)
+    return false, ξ, k, s, axk, nc
+end
+
+# The dimension `k` of largest `|x_k|`, a tie broken as `ball_face` says.
+@inline function largest_dimension(x, turnties::Bool)
     ax = abs.(x)
     xwins = ax[1] > ax[2] ||
             (ax[1] == ax[2] && (!turnties || signbit(x[1]) == signbit(x[2])))
-    k = xwins ? (ax[1] >= ax[3] ? 1 : 3) : (ax[2] >= ax[3] ? 2 : 3)
-    if ax[k] <= Lc
-        ξ = ntuple(j -> clamp((x[j] + Lc) / (2Lc / n), zero(R), convert(R, n)), Val(3))
-        return true, ξ, k, 1, ax[k], ax[k]
-    end
+    return xwins ? (ax[1] >= ax[3] ? 1 : 3) : (ax[2] >= ax[3] ? 2 : 3)
+end
+
+# Over the face `(k, s)` that `x` lies over, `s` the sign of `x_k`: the
+# shell's tangential `ξ` from `c = x/|x_k|`, zero along `k`, with `s` and
+# `|c|`.
+@inline function face_point(x, k, n)
+    R = typeof(x[1])
     s = x[k] < 0 ? -1 : 1
-    c = ntuple(j -> x[j] / ax[k], Val(3))
+    axk = abs(x[k])
+    c = ntuple(j -> x[j] / axk, Val(3))
     ξ = ntuple(j -> j == k ? zero(R) : clamp(n * (c[j] + 1) / 2, zero(R), convert(R, n)),
                Val(3))
-    return false, ξ, k, s, ax[k], sqrt(c[1]^2 + c[2]^2 + c[3]^2)
+    return ξ, s, sqrt(c[1]^2 + c[2]^2 + c[3]^2)
 end
 
 # The radial `ξ_k` of a blended shell at `x` over face `k`: `|x_k| = G Lc`
@@ -143,8 +165,7 @@ end
 # and `η` inverts the grading.
 @inline function blended_radial(axk, nc, Lc, m, R, α)
     ρ = clamp((axk / Lc - 1) / (R / (Lc * nc) - 1), zero(R), one(R))
-    η = iszero(α) ? ρ : log(1 + ρ * (exp(α) - 1)) / α
-    return clamp(m * η, zero(R), oftype(R, m))
+    return clamp(m * ungraded(ρ, α), zero(R), oftype(R, m))
 end
 
 # `ξ` with `ξk` along `k`: `Base.setindex` with a run-time index infers
@@ -333,6 +354,7 @@ npatches(::ThirteenPatchBall) = 13
 layout_name(::SevenPatchBall) = "the seven-patch ball"
 layout_name(::ThirteenPatchBall) = "the thirteen-patch ball"
 outer_radius(b::Ball) = b.R1
+inner_radius(b::Ball) = zero(b.R1)
 
 # The face `(k, s)` patch `p` lies over and whether it is an outer shell;
 # `k = 0` for the cube.
@@ -366,7 +388,7 @@ end
 @inline function shell_profile(b::ThirteenPatchBall, p, ξ, ::Type{R}) where {R}
     k, s, outer = ball_shell(b, p)
     prof = outer ?
-        outer_profile(ξ[k], b.roots[3], convert(R, b.Rm), convert(R, b.R1)) :
+        radius_profile(ξ[k], b.roots[3], convert(R, b.Rm), convert(R, b.R1), zero(R)) :
         blended_profile(ξ[k], b.roots[2], convert(R, b.Rm), zero(R))
     return k, s, prof
 end
@@ -476,8 +498,12 @@ angular_class(::ThirteenPatchBall, p) = p >= 8 ? 8 : p
     return r^2 * ((R1 - Rm) / m′)
 end
 
-@inline function angular_volume(b::ThirteenPatchBall, ξ⊥, p)
-    n = b.roots[1]
+@inline angular_volume(b::ThirteenPatchBall, ξ⊥, p) = gnomonic_volume(b.roots[1], ξ⊥)
+
+# The gnomonic projection's area element over a face of `n` roots across,
+# `(2/n)² (1 + c_a² + c_b²)^{-3/2}`, the angular factor of `√g` on every
+# shell whose `x` is the radius times `c/|c|`.
+@inline function gnomonic_volume(n, ξ⊥)
     ca = 2 * ξ⊥[1] / n - 1
     cb = 2 * ξ⊥[2] / n - 1
     q = 1 + ca^2 + cb^2

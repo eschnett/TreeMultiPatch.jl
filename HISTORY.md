@@ -11,6 +11,7 @@
   - [M1 — The layouts, their maps and atlases](#m1--the-layouts-their-maps-and-atlases)
   - [M21 — Symmetric balls (TreeAMR's M21 step 5)](#m21--symmetric-balls-treeamrs-m21-step-5)
   - [M5 — Unified states](#m5--unified-states)
+  - [M6 — The six-patch shell](#m6--the-six-patch-shell)
 
 ## Origin
 
@@ -202,3 +203,33 @@ one number, and the interpolants from either shell differ. TreeAMR
 released them that day as 0.3.3; `[compat] TreeAMR` rose to `"0.3.3"`,
 the `[sources]` entries that had taken its `main` went, and the version
 to 0.1.2.
+
+### M6 — The six-patch shell
+
+2026-12-12. Erik asked for a six-patch system, a ball with a ball
+excised, and chose that day: the name `SixPatchShell`; its radius linear
+in `ξ_k` with the seven-patch ball's exponential grading as an option,
+rather than linear only or logarithmic, so that every shell keeps one
+function of `|x|` (the radius aligned across every glue, `√g` factored)
+and an excision can still be resolved more finely near the hole; and its
+symmetric reductions in the same change. It is the thirteen-patch ball's
+outer layer standing alone, so the balls' shell routines serve it: the
+grading and its inverse came out of the blended shells (`graded`,
+`ungraded`), the outer shells' profile took the grading
+(`radius_profile`, the thirteen-patch ball's bits unchanged), the
+gnomonic area element became `gnomonic_volume`, and the face choice by
+the tie rule `largest_dimension`. `inner_radius` was added for the
+boundary hook, which fills both spheres, since no face kind per `(dim,
+side)` reaches either. `SymmetricBall` needed no change but its words:
+it already cut shells by their `(k, s)`. Every test of the other
+layouts holds on the shell at `(2, 1)` and graded at `(3, 2)`, within the
+same bounds: the derivatives against ForwardDiff half a root past every
+box, the atlas inside, on faces and past the boxes, with both spheres'
+outsides `nothing`; the radius aligned between every glued pair; `√g`
+integrating to `4π(R1³ − R0³)/3` to 1e-12; all seven symmetries of the
+graded shell `(2, 3)`, and TreeAMR's interpolated ghosts on the reduced
+shell `(2, 1)` within 1e-12 of the full shell's under all seven; the
+unified rule on the shell and on its octant and quarter turn. The local
+run, 139,778 assertions, took 58 s; the kernel test passed on Metal
+(1.11.1), the shell's maps and atlas in `Float32` among them.
+
