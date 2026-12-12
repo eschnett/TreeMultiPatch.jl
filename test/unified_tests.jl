@@ -10,22 +10,27 @@
 
 using KernelAbstractions: @kernel, @index, @Const
 
-# The layouts with their field-set keywords: the full ones, and the
-# seven-patch ball under every symmetry and the thirteen-patch ball under
-# the mirror where TreeGeneralizedHarmonic found the halving of an odd
-# variable at a glue. A field set has two variables, the second odd in
+# The layouts with their field-set keywords: the full ones, the
+# seven-patch ball under every symmetry, the thirteen-patch ball under the
+# mirror where TreeGeneralizedHarmonic found the halving of an odd
+# variable at a glue, and the shell under the octant and the quarter turn. A field set has two variables, the second odd in
 # every mirrored axis, and both scalars under a turn.
 function unified_layouts()
     configs = Any[("annulus (2, 1)", PolarAnnulus(1.0, 2.0, (2, 1)), (;)),
                   ("seven-patch (2, 1)", SevenPatchBall(1.0, 3.0, (2, 1)), (;)),
                   ("thirteen-patch (2, 1, 1)", ThirteenPatchBall(1.0, 2.0, 3.0, (2, 1, 1)),
-                   (;))]
+                   (;)),
+                  ("six-patch shell (2, 1)", SixPatchShell(1.0, 2.0, (2, 1)), (;))]
     reduced = Any[("seven-patch (2, 1), $sym", SevenPatchBall(1.0, 3.0, (2, 1); symmetry=sym),
                 sym)
                for sym in (:bitant, :quadrant, :octant, :quarter, :half, :quarter_bitant,
                            :half_bitant)]
     push!(reduced, ("thirteen-patch (2, 1, 1), bitant",
                     ThirteenPatchBall(1.0, 2.0, 3.0, (2, 1, 1); symmetry=:bitant), :bitant))
+    for sym in (:octant, :quarter)
+        push!(reduced, ("six-patch shell (2, 1), $sym",
+                        SixPatchShell(1.0, 2.0, (2, 1); symmetry=sym), sym))
+    end
     for (name, layout, sym) in reduced
         mirrors, turn = TreeMultiPatch.symmetry_parts(sym)
         kw = (;)

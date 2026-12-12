@@ -29,6 +29,7 @@ Declared by each layout:
 
 - [`ThirteenPatchBall`](@ref): the radius between two outer shells, and
   both angles between an inner and an outer shell over the same cube face;
+- [`SixPatchShell`](@ref): the radius between any two shells;
 - [`PolarAnnulus`](@ref): both dimensions for every pair;
 - [`SevenPatchBall`](@ref): none between different patches.
 
@@ -55,8 +56,8 @@ built ([`layout_forest`](@ref)). Each layout provides
 - [`chart_aligned`](@ref);
 - [`layout_patches`](@ref) and [`layout_glue`](@ref);
 - the patch properties [`affine_patch`](@ref), [`affine_map`](@ref),
-  [`factored_volume`](@ref), [`radial_dimension`](@ref) and
-  [`outer_radius`](@ref).
+  [`factored_volume`](@ref), [`radial_dimension`](@ref),
+  [`inner_radius`](@ref) and [`outer_radius`](@ref).
 
 The maps are generic in the number type: they evaluate in the promotion
 of `T` and the type of `ξ`, so a `Float64` layout with exactly
@@ -68,8 +69,10 @@ target's own map names there. From the Jacobian follow
 [`patch_frame`](@ref), [`volume_element`](@ref), [`area_vectors`](@ref)
 and [`logical_speed`](@ref).
 
-[`PolarAnnulus`](@ref), [`SevenPatchBall`](@ref) and
-[`ThirteenPatchBall`](@ref) are the ones implemented.
+[`PolarAnnulus`](@ref), [`SevenPatchBall`](@ref),
+[`ThirteenPatchBall`](@ref) and [`SixPatchShell`](@ref) are the ones
+implemented, and the balls and the shell reduced by a symmetry,
+[`SymmetricBall`](@ref).
 """
 abstract type PatchLayout{D,T} end
 
@@ -129,7 +132,10 @@ face an outer face, filled by the boundary hook. On the annulus,
 `reflecting = ((false, false), (true, true))` makes the walls `r = r0` and
 `r = r1` solid; a ball's only unglued faces are the outer sphere's, and
 TreeAMR refuses a reflecting face kind there, since the cube is glued on
-every face.
+every face. The six-patch shell's unglued faces are both spheres', which
+no face kind per `(dim, side)` reaches either, since every such face is
+glued on four of the shells: the boundary hook fills both, and tells them
+apart by the radius ([`inner_radius`](@ref)).
 """
 layout_forest(layout::PatchLayout{D,T}; kwargs...) where {D,T} =
     layout_forest(T, layout; kwargs...)
@@ -295,8 +301,8 @@ end
 At logical `ξ` of patch `p`, the volume element `√g = |det ∂x/∂ξ|` and the
 area vectors `S[d] = √g ∇ξ^d`, `S[d][i] = √g ∂ξ^d/∂xⁱ`, one `D`-tuple of
 Cartesian components per logical dimension `d`. `√g` is the absolute
-value: the annulus's patches and the balls' shells over the cube's low
-faces are left-handed, and `S` carries the sign that makes `S[d] ⋅ ∂_d x =
+value: the annulus's patches and the shells over the cube's low faces
+are left-handed, and `S` carries the sign that makes `S[d] ⋅ ∂_d x =
 √g`. The area vectors are the cofactors of the Jacobian, formed without a
 division, so that `Σ_d ∂_d S[d] = 0` holds to rounding.
 """
@@ -388,8 +394,8 @@ off, `√g(ξ) = radial_volume(layout, ξ_k, p) ⋅ angular_volume(layout, ξ_�
 p)` with `ξ_⊥` the `D - 1` other coordinates in increasing order of
 dimension, or `0` when it does not factorize so, and on an affine patch,
 whose `√g` is constant; `0` unless a layout says otherwise. The
-thirteen-patch ball's outer shells and the annulus's patches factorize
-along their radius. Both factors are generic in the number type, and their
+thirteen-patch ball's outer shells, the six-patch shell's patches and the
+annulus's patches factorize along their radius. Both factors are generic in the number type, and their
 product is [`volume_element`](@ref)'s `√g` to rounding (a test).
 [`angular_class`](@ref) names the patches whose `angular_volume` is one
 function of `ξ_⊥`.
@@ -428,10 +434,20 @@ angular_class(::PatchLayout, p) = p
 The logical dimension of patch `p` that runs outward, `0` for a patch
 without one, the balls' cube. Every shell's radial coordinate increases
 outward, so a ball's outer sphere is the high face along `k` of its
-outermost shells, and the annulus's outer wall the high face along 2 of
-every patch.
+outermost shells, the six-patch shell's inner and outer spheres the low
+and the high face along `k` of every patch, and the annulus's walls the
+low and the high face along 2 of every patch.
 """
 function radial_dimension end
+
+"""
+    inner_radius(layout)
+
+The radius of the layout's inner boundary: the excised sphere `R0` of the
+six-patch shell, the inner wall `r0` of the annulus, zero for a ball,
+which has none.
+"""
+function inner_radius end
 
 """
     outer_radius(layout)

@@ -8,6 +8,7 @@
   - [M3 — Release](#m3--release)
   - [M4 — Symmetric balls](#m4--symmetric-balls)
   - [M5 — Unified states](#m5--unified-states)
+  - [M6 — The six-patch shell](#m6--the-six-patch-shell)
 
 The package is TreeAMR's M20 step 1; its milestones follow that plan
 (TreeAMR's `PLAN.md`, "M20 — TreeMultiPatch, and finite differences on
@@ -66,3 +67,19 @@ reduced ball runs with the mirror plane halved, in version 0.1.2. The
 design is in [CODE.md](CODE.md#unified-states), the record in
 [HISTORY.md](HISTORY.md#m5--unified-states). Registering 0.1.2 is
 Erik's step.
+
+### M6 — The six-patch shell
+
+A ball with a ball excised, for an excised black hole: `SixPatchShell(R0,
+R1, (n, m); grading)`, the thirteen-patch ball's outer layer standing
+alone, its radius graded as the seven-patch ball's, reduced by the balls'
+symmetries, with `inner_radius` for the boundary hook (Erik's request and
+choices of 2026-12-12). The design is in
+[CODE.md](CODE.md#the-six-patch-shell).
+
+*Done when* the shell passes every test the other layouts do (the maps
+against ForwardDiff past the box, the atlas, the alignment of its radius,
+its forest and both spheres unglued, its volume), every symmetry of it
+the reduced-ball tests, its interpolated ghosts reduced equal to the full
+shell's, and the unified rule on it; the local run and the gate pass on
+the pull request; version 0.1.3 is registered (Erik's step).

@@ -1,5 +1,5 @@
 # The forests: each layout's builds, and its check accepts it and refuses
-# others; the glue joins the maps; the outer faces are where the layout
+# others; the glue joins the maps; the boundary faces are where the layout
 # says.
 
 @testset "Every layout's forest builds and passes its check: $name" for (name, layout) in LAYOUTS
@@ -36,6 +36,10 @@ end
     @test_throws ArgumentError layout_forest(SevenPatchBall(1, 3, (2, 2)); N=4,
                                              reflecting=((true, true), (false, false),
                                                          (false, false)))
+    # Nor the shell's spheres: each `(dim, side)` is glued on four shells.
+    @test_throws ArgumentError layout_forest(SixPatchShell(1, 2, (2, 1)); N=4,
+                                             reflecting=((true, true), (false, false),
+                                                         (false, false)))
 end
 
 # The seven-patch ball's glue as TreeWaveOLDG has it, with the shells over
@@ -67,6 +71,10 @@ end
     @test_throws "is 3-dimensional, and the forest has D = 2" check_layout(
         b, layout_forest(a; N=4))
     @test_throws "has 13 patches" check_layout(c, layout_forest(b; N=4))
+    @test_throws "has 6 patches" check_layout(SixPatchShell(1, 2, (2, 2)),
+                                              layout_forest(b; N=4))
+    @test_throws "has 7 patches" check_layout(b, layout_forest(SixPatchShell(1, 2, (2, 2));
+                                                               N=4))
     @test_throws "has 4 patches" check_layout(a, Forest((8, 1); N=4))
     @test_throws "has the roots" check_layout(SevenPatchBall(1, 3, (2, 1)),
                                               layout_forest(b; N=4))
@@ -110,9 +118,10 @@ end
     @test all(g -> haskey(glue, g.to) && glue[g.to].to == g.from, values(glue))
 end
 
-@testset "The outer boundary is the high face of every outermost shell: $name" for (name, layout) in LAYOUTS
+@testset "The boundary is the outermost radial faces, high outside and low inside: $name" for (name, layout) in LAYOUTS
     # The orientation the boundary hook relies on: on the balls the outer
-    # sphere is the high face along `k` of every outermost shell, and no
+    # sphere is the high face along `k` of every outermost shell, on the
+    # shell the inner sphere is every patch's low face along `k`, and no
     # other face is unglued.
     D = dimension(layout)
     glued = Set(g.from for g in layout_glue(layout))
@@ -120,6 +129,18 @@ end
             if !((p, d, side) in glued)]
     if layout isa PolarAnnulus
         @test sort(open) == sort([(p, 2, side) for p in 1:4 for side in 1:2])
+    elseif layout isa SixPatchShell
+        # The inner sphere every shell's low face along `k`, the outer its
+        # high face.
+        @test sort(open) == sort([(p, radial_dimension(layout, p), side)
+                                  for p in 1:6 for side in 1:2])
+        rng = Xoshiro(22)
+        for (p, k, side) in open, _ in 1:10
+            n = patch_roots(layout, p)
+            ξ = ntuple(e -> e == k ? (side == 1 ? 0.0 : Float64(n[k])) : n[e] * rand(rng), 3)
+            r = side == 1 ? inner_radius(layout) : outer_radius(layout)
+            @test sqrt(sum(abs2, chart_map(layout, ξ, p))) ≈ r rtol = 1e-15
+        end
     else
         outermost = layout isa ThirteenPatchBall ? (8:13) : (2:7)
         @test sort(open) == sort([(p, radial_dimension(layout, p), 2) for p in outermost])

@@ -94,18 +94,20 @@ end
     D = dimension(layout)
     for _ in 1:50
         u = normalize_tuple(ntuple(_ -> randn(rng), D))
-        if layout isa PolarAnnulus
-            @test chart_locate(layout, layout.r1 * (1 + 1e-9) .* u) === nothing
-            @test chart_locate(layout, layout.r0 * (1 - 1e-9) .* u) === nothing
-            @test chart_locate(layout, layout.r1 * (1 - 1e-9) .* u) !== nothing
-            @test chart_locate(layout, layout.r0 * (1 + 1e-9) .* u) !== nothing
-        else
-            @test chart_locate(layout, layout.R1 * (1 + 1e-9) .* u) === nothing
-            @test chart_locate(layout, layout.R1 * (1 - 1e-9) .* u) !== nothing
+        r0, r1 = inner_radius(layout), outer_radius(layout)
+        @test chart_locate(layout, r1 * (1 + 1e-9) .* u) === nothing
+        @test chart_locate(layout, r1 * (1 - 1e-9) .* u) !== nothing
+        if r0 > 0
+            @test chart_locate(layout, r0 * (1 - 1e-9) .* u) === nothing
+            @test chart_locate(layout, r0 * (1 + 1e-9) .* u) !== nothing
         end
     end
-    layout isa PolarAnnulus && @test chart_locate(layout, (0.0, 0.0)) === nothing
-    layout isa PolarAnnulus || @test chart_locate(layout, (0.0, 0.0, 0.0)) == ((n = layout.roots[1] / 2; (n, n, n)), 1)
+    origin = ntuple(_ -> 0.0, D)
+    if hascube(layout)
+        @test chart_locate(layout, origin) == ((n = layout.roots[1] / 2; (n, n, n)), 1)
+    else
+        @test chart_locate(layout, origin) === nothing
+    end
 end
 
 # Every interpolated ghost of patch `p` at spacing `1/N` and stagger `c`
@@ -178,6 +180,9 @@ offnode(t, N, c) = (u = t * N - c; abs(u - round(u)))
             @test haskey(pairs, (i, i + 6)) && haskey(pairs, (i + 6, i))
             @test count(q -> haskey(pairs, (i + 6, q)), 8:13) == 4
         end
+    elseif layout isa SixPatchShell
+        # The radius, from every shell into each of its four neighbors.
+        @test all(p -> count(q -> haskey(pairs, (p, q)), 1:6) == 4, 1:6)
     else
         @test isempty(pairs)
     end
@@ -198,6 +203,11 @@ end
     @test chart_aligned(b, 5, 5) == (true, true, true)
     s = SevenPatchBall(1, 3, (2, 2))
     @test chart_aligned(s, 2, 4) == (false, false, false)
+    h = SixPatchShell(1, 2, (2, 1); grading=0.5)
+    @test chart_aligned(h, 1, 3) == (false, true, false)        # radius of patch 3
+    @test chart_aligned(h, 3, 1) == (true, false, false)
+    @test chart_aligned(h, 1, 2) == (true, false, false)        # opposite faces
+    @test chart_aligned(h, 6, 6) == (true, true, true)
     @test chart_aligned(PolarAnnulus(1, 2, (2, 1)), 1, 2) == (true, true)
 end
 
