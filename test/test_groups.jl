@@ -13,11 +13,11 @@ const TEST_HELPERS = ["helpers/layouts.jl"]
 # `testfile`: its seconds at one thread, and the first tier that runs it.
 # A file in the quick tier may still leave testsets to a later tier
 # (`@tier`, `@tier_each`). The seconds are the laptop's (no forced bounds
-# checks, one process, 2026-12-12).
-const TEST_FILES = [testfile("map_tests", 9),
-                    testfile("atlas_tests", 10),
+# checks, one process, 2026-12-13).
+const TEST_FILES = [testfile("map_tests", 10),
+                    testfile("atlas_tests", 15),
                     testfile("forest_tests", 3),
                     testfile("volume_tests", 1),
-                    testfile("symmetric_tests", 21),
-                    testfile("unified_tests", 12),
+                    testfile("symmetric_tests", 23),
+                    testfile("unified_tests", 14),
                     testfile("device_tests", 2)]

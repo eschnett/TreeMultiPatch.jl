@@ -6,7 +6,7 @@
 module TreeMultiPatchMultiFloatsExt
 
 using MultiFloats: MultiFloat
-import TreeMultiPatch: sincos_local, atan_local, quarter_turn
+import TreeMultiPatch: sincos_local, atan_local, expm1_local, quarter_turn
 
 # The Taylor series of `sin` and `cos` about 0, to the number type's
 # precision, for `|t| ≤ π/4`.
@@ -42,6 +42,20 @@ function atan_local(y::F, x::F) where {F<:MultiFloat{Float64}}
         θ += (y * c - x * s) / (x * c + y * s)
     end
     return θ
+end
+
+# `e^x - 1`: the Taylor series about 0 to the number type's precision for
+# `|x| < 1/2`, where `exp(x) - 1` would cancel, and `exp(x) - 1`, which
+# MultiFloats has, beyond, where it loses at most a bit.
+function expm1_local(x::F) where {F<:MultiFloat}
+    abs(x) < F(1) / 2 || return exp(x) - 1
+    s, t = x, x
+    for i in 2:60
+        t *= x / i
+        s += t
+        abs(t) <= eps(F) * abs(s) && break
+    end
+    return s
 end
 
 end # module TreeMultiPatchMultiFloatsExt

@@ -12,6 +12,7 @@
   - [M21 — Symmetric balls (TreeAMR's M21 step 5)](#m21--symmetric-balls-treeamrs-m21-step-5)
   - [M5 — Unified states](#m5--unified-states)
   - [M6 — The six-patch shell](#m6--the-six-patch-shell)
+  - [M7 — A graded radius on the thirteen-patch ball](#m7--a-graded-radius-on-the-thirteen-patch-ball)
 
 ## Origin
 
@@ -233,3 +234,41 @@ unified rule on the shell and on its octant and quarter turn. The local
 run, 139,778 assertions, took 58 s; the kernel test passed on Metal
 (1.11.1), the shell's maps and atlas in `Float32` among them.
 
+### M7 — A graded radius on the thirteen-patch ball
+
+2026-12-13. TreeGeneralizedHarmonic asked for a graded radius on the
+thirteen-patch ball's outer shells, for the binary's ball: the radial
+spacing uniform at `M/2` through the extraction radii out to `r_res =
+(T + R_ext)/2`, and free to grow beyond, where a reflection cannot return
+to `R_ext` in time. The seven-patch ball's exponential grading, which M6
+gave the outer shells' profile, grows from the inner sphere on: at `M/2`
+on `Rm = 32` with `R1 = 1060` it is `1.6 M` at 100 M. Three ways were
+weighed: a line joined to an exponential at `Rg`, which leaves a jump in
+`r″` and so in the Hessian that a scheme second order in space evaluates
+at every point, an error at the join that does not shrink with the
+spacing; a second layer of outer shells glued at `Rg`, which puts the
+kink where the interpolated ghosts already handle one, at the price of a
+new layout; and one smooth profile. Erik chose the smooth one,
+`grading = (Rg, β)` with `r′ ∝ 1 + e^{β(ξ_k − ξg)}`, the constructor
+finding the knee `ξg` from `Rg`, and the inverse by Newton's iteration.
+
+`r` is normalized by `P(m′)`, so that both spheres hold in every number
+type; the knee is the one value stored rather than formed at the call,
+since finding it is a bisection, and `r(ξg) = Rg` holds to `T`'s rounding.
+MultiFloats has no `expm1`, which `P` needs near `ξ_k = 0`, so it joined
+`sincos_local` and `atan_local` as `expm1_local`, with a series in the
+MultiFloats extension and the chain rule in the ForwardDiff one. A first
+check of the refusals found that a growth rate of `10³⁰` in `Float32`
+drove the bisection to the outer sphere without overflowing `P(m′)` there;
+the constructor now checks that the knee found puts `Rg` on the radius.
+
+The graded ball `(4, 2, 3)`, `grading = (3, 1.5)`, joined the layouts
+under test, and replaced the ungraded one in the symmetric tests, as the
+graded seven-patch ball and shell had; a graded `(2, 1, 1)` joined the
+unified tests. A test of the profile at TreeGeneralizedHarmonic's radii
+(`Rm = 40`, `Rg = 560`, `R1 = 1060`, `m′ = 160`, `β = 1/2`) checks the
+spacing uniform inside the knee to `e^{−β(ξg − ξ_k)}`, twice it at the
+knee, growing by `e^β` a root beyond, and the inverse to `10⁻¹⁴`. The
+local run, 171,307 assertions, took 85 s; the kernel test passed on Metal
+(1.11.1), the graded ball's maps and Newton inverse in `Float32` among
+them. The version is 0.1.4.

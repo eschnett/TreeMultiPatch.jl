@@ -210,6 +210,44 @@ end
     @test inner_radius(SevenPatchBall(1, 3, (2, 2))) == 0
 end
 
+@testset "The graded radius is uniform inside Rg and grows by e^β a root beyond it" begin
+    # A knee in the wrong place, a spacing that is not uniform where the
+    # wave zone needs it, or a growth rate off by a root's size, any of
+    # which would move the reflection the application measures against it.
+    Rm, Rg, R1, m′, β = 40.0, 560.0, 1060.0, 160, 0.5
+    b = ThirteenPatchBall(16, Rm, R1, (4, 4, m′); grading=(Rg, β))
+    ξg = b.knee
+    # Along the `z` axis on the shell over `(3, 1)`, `x = (0, 0, r)`.
+    r(ξ) = chart_map(b, (2.0, 2.0, ξ), 13)[3]
+    r′(ξ) = chart_jacobian(b, (2.0, 2.0, ξ), 13)[3][3]
+    @test r(0.0) ≈ Rm rtol = 1e-15
+    @test r(ξg) ≈ Rg rtol = 1e-14
+    @test r(Float64(m′)) ≈ R1 rtol = 1e-15
+    @test 0 < ξg < m′
+    h = r′(0.0)
+    for ξ in 0.0:1.0:floor(ξg)
+        @test abs(r′(ξ) / h - 1) <= exp(-β * (ξg - ξ)) + 4eps()
+    end
+    @test r′(ξg) / h ≈ 2 rtol = exp(-β * ξg)
+    for ξ in ceil(ξg):1.0:(m′ - 1)
+        @test abs(r′(ξ + 1) / (exp(β) * r′(ξ)) - 1) <= exp(-β * (ξ - ξg)) + 4eps()
+    end
+    # The knee is the one the constructor solved for in each number type,
+    # and the radius is inverted at it and beyond.
+    b32 = ThirteenPatchBall{Float32}(b)
+    @test chart_map(b32, (2.0f0, 2.0f0, b32.knee), 13)[3] ≈ Float32(Rg) rtol = 1e-5
+    for ξ in (0.5, ξg, (ξg + m′) / 2, Float64(m′))
+        loc = chart_locate(b, chart_map(b, (2.0, 2.0, ξ), 13))
+        @test loc[2] == 13
+        @test loc[1][3] ≈ ξ rtol = 1e-14 atol = 1e-14
+    end
+    # Without a grading the radius is linear, as it was before the grading.
+    u = ThirteenPatchBall(16, Rm, R1, (4, 4, m′))
+    @test (u.Rg, u.growth, u.knee) == (R1, 0, m′)
+    @test all(ξ -> chart_jacobian(u, (2.0, 2.0, ξ), 13)[3][3] ≈ (R1 - Rm) / m′,
+              (0.0, 80.0, 160.0))
+end
+
 @testset "The constructors refuse what does not map one to one" begin
     # A layout whose maps fold over, or a typo in the roots, found when it
     # is built rather than as a wrong answer.
@@ -222,6 +260,17 @@ end
     @test_throws "the middle radius Rm" ThirteenPatchBall(1, 1.5, 3, (2, 1, 1))
     @test_throws "must exceed the middle radius" ThirteenPatchBall(1, 2, 2, (2, 1, 1))
     @test_throws "roots = (n, m, m′)" ThirteenPatchBall(1, 2, 3, (2, 1))
+    @test_throws "between the middle radius" ThirteenPatchBall(1, 2, 3, (2, 1, 1);
+                                                               grading=(2, 1))
+    @test_throws "between the middle radius" ThirteenPatchBall(1, 2, 3, (2, 1, 1);
+                                                               grading=(3, 1))
+    @test_throws "positive and finite" ThirteenPatchBall(1, 2, 3, (2, 1, 1);
+                                                         grading=(2.5, 0))
+    @test_throws "positive and finite" ThirteenPatchBall(1, 2, 3, (2, 1, 1);
+                                                         grading=(2.5, Inf))
+    @test_throws "grading is (Rg, β)" ThirteenPatchBall(1, 2, 3, (2, 1, 1); grading=0.5)
+    @test_throws "more than Float32 holds" ThirteenPatchBall{Float32}(1, 2, 3, (2, 1, 4);
+                                                                       grading=(2.5, 1f30))
     @test_throws "0 < R0 < R1" SixPatchShell(2, 1, (2, 1))
     @test_throws "0 < R0 < R1" SixPatchShell(0, 1, (2, 1))
     @test_throws "positive number of roots" SixPatchShell(1, 2, (2, 0))

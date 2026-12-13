@@ -2,8 +2,9 @@
 
 **Status.** Version 0.1, registered in General. The four layouts, their forests,
 maps and atlases are implemented and tested, on the CPU and on Metal: step
-1 of TreeAMR's M20, and the six-patch shell (M6). No application uses the
-package yet (`PLAN.md`).
+1 of TreeAMR's M20, the six-patch shell (M6), and the thirteen-patch
+ball's graded radius (M7). No application uses the package yet
+(`PLAN.md`).
 
 **Contents**
 
@@ -63,7 +64,7 @@ under [Number types](#number-types).
 | `src/balls.jl` | `SevenPatchBall`, `ThirteenPatchBall`: the cube, the blended and the outer shells, their glue; the shell routines the six-patch shell shares |
 | `src/shell.jl` | `SixPatchShell`: six outer shells between two spheres |
 | `src/symmetric.jl` | `SymmetricBall`: a ball reduced by mirrors and turns about `z`, its faces, turned glue and folding atlas |
-| `ext/TreeMultiPatchMultiFloatsExt.jl` | `sin`, `cos`, `atan` for MultiFloats' numbers |
+| `ext/TreeMultiPatchMultiFloatsExt.jl` | `sin`, `cos`, `atan`, `expm1` for MultiFloats' numbers |
 | `ext/TreeMultiPatchForwardDiffExt.jl` | the same for ForwardDiff's duals over any number |
 
 Rules that span files:
@@ -77,7 +78,11 @@ Rules that span files:
   suite checks the inferred types (`device_tests.jl`).
 - **Every map promotes.** It evaluates in `promote_type(T, eltype(ξ))`,
   with derived constants (`π/(2n₁)`, `2Lc/n`, `2/n`, the grading's `e^α − 1`)
-  formed in that type at the call, not stored rounded to `T`.
+  formed in that type at the call, not stored rounded to `T`. One value
+  is stored: the thirteen-patch ball's knee `ξg`, which a bisection finds
+  from `Rg` at construction. It is a parameter of the map, which
+  evaluates exactly in every type, and `r(ξg) = Rg` holds to `T`'s
+  rounding ([The balls](#the-balls)).
 - **Glue in TreeAMR's form**: `(from = (p, d, side), to = (q, d′, side′),
   map = σ)`, `σ` a signed permutation in scatter form, both directions
   listed ("A multi-patch forest" in TreeAMR's `CODE.md`).
@@ -148,9 +153,42 @@ face into the sphere: with `c_k = s`, `c_j = 2ξ_j/n − 1` and `f = Lc c`,
 
 `ThirteenPatchBall(Lc, Rm, R1, (n, m, m′))`: the seven-patch ball out to
 `|x| = Rm`, ungraded (patches 1–7), and six outer shells over the same
-faces (8–13), `x = (Rm + (R1 − Rm)ξ_k/m′) c/|c|`, whose `ξ_k` is a function
-of `|x|` alone and whose angles of `x/|x|` alone. `R1 > √3 Lc`
-(`Rm > √3 Lc` and `R1 > Rm`), so that the maps are one to one.
+faces (8–13), `x = r(ξ_k) c/|c|`, whose `ξ_k` is a function of `|x|`
+alone and whose angles of `x/|x|` alone. `R1 > √3 Lc` (`Rm > √3 Lc` and
+`R1 > Rm`), so that the maps are one to one. The radius is `r = Rm + (R1
+− Rm)ξ_k/m′` without a grading.
+
+**The graded radius** (`grading = (Rg, β)`, M7, TreeGeneralizedHarmonic's
+request for its wave zone and far region): uniform out to about `Rg`,
+then growing, smoothly,
+
+    r′ ∝ 1 + u,   u = e^{β(ξ_k − ξg)}
+    r = Rm + (R1 − Rm) P(ξ_k)/P(m′),   P = ξ_k + (u − e^{−βξg})/β
+
+so that `r(0) = Rm` and `r(m′) = R1` to rounding in every number type. The spacing is
+uniform to within `e^{−β(ξg − ξ_k)}` inside the knee `ξg`, twice the
+uniform one there, and grows by `e^β` a root beyond. The constructor
+finds the knee from `r(ξg) = Rg` by bisection: `r(ξg)`'s fraction of the
+way out, `P(ξg)/P(m′)` with the knee at `ξg`, rises from 0 to 1 as `ξg`
+goes from 0 to `m′`. It refuses a grading whose growth from `Rg` to
+`R1`, `e^{β(m′ − ξg)}`, would overflow `T`.
+
+- **Smooth, not a line joined to an exponential.** A join that matches
+  `r′` alone leaves a jump in `r″`, which is a jump in the Hessian. A
+  scheme second order in space, TreeGeneralizedHarmonic's, evaluates the
+  Hessian at every point, and a jump there is an error at the join's
+  points that does not shrink with the spacing. A layer of shells glued
+  at `Rg` would put the kink where the interpolated ghosts already
+  handle one, at the price of a new layout; the smooth profile keeps the
+  thirteen patches.
+- **`P` is written `ξ_k − u (e^{−βξ_k} − 1)/β`**, with `expm1_local`
+  ([Number types](#number-types)), which neither cancels near `ξ_k = 0`
+  nor overflows where `e^{βξ_k}` would: only `u`, the spacing's growth,
+  is formed.
+- **The inverse** is Newton's iteration ([The inverse
+  map](#the-inverse-map)).
+- **Ungraded is what it was:** `grading = nothing` stores `β = 0` and
+  takes the linear radius's code, bit for bit.
 
 Every shell is `x = (A(ξ_k) + B(ξ_k)/|f|) f`: `A = 1 − ρ`, `B = Rρ` for a
 blended shell, `A = 0`, `B = r` for an outer one. That one form gives the
@@ -338,13 +376,16 @@ rounded parameters. `PolarAnnulus{U}(annulus)` and its kind give the same
 layout in `U`, `Float32` for a device. ForwardDiff differentiates every
 map, at any of these types.
 
-MultiFloats defines no `sin`, `cos` or `atan`, which the annulus needs.
-The package calls its own `sincos_local` and `atan_local`, which are
-Base's by default, and the MultiFloats extension gives MultiFloats'
-numbers a Taylor series after reduction to the nearest multiple of `π/2`
-and Newton's iteration from `Float64`'s angle; the ForwardDiff extension
-applies the chain rule through `sincos_local` of the dual's value, since
-ForwardDiff's own rule would call the `sin` MultiFloats lacks. Nothing of
+MultiFloats defines no `sin`, `cos` or `atan`, which the annulus needs,
+and no `expm1`, which the graded radius needs. The package calls its own
+`sincos_local`, `atan_local` and `expm1_local`, which are Base's by
+default, and the MultiFloats extension gives MultiFloats' numbers a
+Taylor series after reduction to the nearest multiple of `π/2`, Newton's
+iteration from `Float64`'s angle, and `expm1`'s Taylor series below
+`|x| = 1/2` and `exp(x) − 1` above; the ForwardDiff extension applies the
+chain rule through `sincos_local` and `expm1_local` of the dual's value,
+since ForwardDiff's own rules would call the functions MultiFloats
+lacks. Nothing of
 Base is extended for a type this package does not own. `sin` and `cos`
 are called apart rather than as `sincos`, whose `Float32` method reduces
 its argument in `Float64`, which Metal does not have.
@@ -357,7 +398,8 @@ names past its box ("Finite differences across a glue" in TreeAMR's
 are the same lines continued, the shells' `c_j` past `±1` continue the
 face's plane, `η < 0` reaches into the cube and `η > 1` past the sphere,
 and the cube is affine; the six-patch shell's radius continues along its
-graded line below `R0` and past `R1`. The tests take the derivatives, the
+graded line below `R0` and past `R1`, and the thirteen-patch ball's
+graded radius along its curve past `Rm` and `R1`. The tests take the derivatives, the
 frame and the Piola identity half a root past every box. Three limits:
 the annulus's continuation below its inner wall and the six-patch
 shell's below its inner sphere hold while `r > 0`, and a blended shell's
@@ -389,7 +431,8 @@ time step does not need.
 ### The inverse map
 
 `TreeAMR.chart_locate(layout, x) -> (ξ, p)` or `nothing`, in closed
-form, with `ξ` clamped into `p`'s closed box as TreeAMR's contract asks:
+form but for the graded radius, with `ξ` clamped into `p`'s closed box as
+TreeAMR's contract asks:
 
 - **The annulus.** The quadrant from the signs of `x` alone, `x` turned
   back by whole quarter turns, then `ξ₁ = atan(y′, x′)/θ′` and
@@ -400,8 +443,16 @@ form, with `ξ` clamped into `p`'s closed box as TreeAMR's contract asks:
   is parallel to its `f`, `c = x/|x_k|` gives the tangential coordinates.
   A blended shell then has `|x_k| = G Lc`, so
   `ρ = (|x_k|/Lc − 1)/(R/(Lc|c|) − 1)` and `η` inverts the grading; an
-  outer shell has `ρ = (|x| − Rm)/(R1 − Rm)`. On the thirteen-patch ball
-  `|x| ≤ Rm` chooses the inner layer.
+  outer shell has `ρ = (|x| − Rm)/(R1 − Rm)`, and `ξ_k = m′ρ` without a
+  grading. On the thirteen-patch ball `|x| ≤ Rm` chooses the inner layer.
+- **The graded radius.** `ξ_k` is the root of `P(ξ_k) = ρ P(m′)`. `P` is
+  increasing and convex, and `P ≥ ξ_k` and `P ≥ (u − e^{−βξg})/β` for
+  `ξ_k ≥ 0`, so the smaller of those two bounds' roots lies above `P`'s,
+  and Newton's iteration from it falls monotonically onto the root. It
+  stops where rounding stops the fall, at most 64 steps, isbits and
+  without allocation; across the radii of TreeGeneralizedHarmonic's ball
+  (`Rm = 40`, `Rg = 560`, `R1 = 1060`, `m′ = 160`, `β = 1/2`) it takes at
+  most 8 and returns `ξ_k` to `10⁻¹⁵`.
 - **The six-patch shell.** `nothing` unless `R0 ≤ |x| ≤ R1` (the origin
   among them, before `x/|x_k|` is formed); then the shell by the balls'
   rule, its tangential coordinates from `c = x/|x_k|`, and
@@ -423,7 +474,7 @@ same level, so that TreeAMR's interpolation there has width one. The
 contract is TreeAMR's (its `src/glue.jl` on the M20 branch). Declared:
 
 - **Thirteen-patch ball**: between two outer shells, the radius of `q`,
-  since `ξ_k = m′(|x| − Rm)/(R1 − Rm)` on all six; between an inner and an
+  since `ξ_k` is the one function of `|x|` on all six, graded or not; between an inner and an
   outer shell over the same face, both angles of `q`, since both layers'
   tangential coordinates are `n(c_j + 1)/2` of `x/|x|`.
 - **Six-patch shell**: the radius of `q` between any two shells, since
@@ -449,7 +500,8 @@ that the two are one.
   `angular_volume(layout, ξ_⊥, p)` and `angular_class(layout, p)`: the
   thirteen-patch ball's outer shells and the six-patch shell's, `√g = r²
   r′ ⋅ (2/n)²(1 + c_a² + c_b²)^{−3/2}` (`gnomonic_volume`), one angular
-  class, `r′ = dr/dξ_k` graded on the shell; the annulus, `√g = (r r′) ⋅ θ′`, one
+  class, `r′ = dr/dξ_k` graded on the shell and on a graded thirteen-patch
+  ball; the annulus, `√g = (r r′) ⋅ θ′`, one
   class. `0` on the cube, whose `√g` is constant, and on the blended
   shells, whose `√g` does not factorize.
 - `radial_dimension(layout, p)`: the shell's `k`, `0` for the cube, `2`
@@ -541,27 +593,28 @@ machine-wide lock, and the layout over processes, all from TreeAMR's
 shared test code (`test/shared/TreeTests.jl`), which `test/runtests.jl`
 includes from the TreeAMR it tests against; `test/test_groups.jl` lists
 every test file with its weight and tier. Every file is in the quick
-tier: the local run took 58 s on the laptop on 2026-12-12, in one
-process, since a suite under a minute is not worth a second one, against
-a budget of five minutes. The gate tier adds the gate's runs:
+tier: the local run took 85 s on the laptop on 2026-12-13, in one
+process, since a suite of a minute or so is not worth a second one,
+against a budget of five minutes. The gate tier adds the gate's runs:
 `jobs/gate.toml`, bounds-checked at one thread and on four threads, and
 `jobs/gate-gpu.toml`, the kernel test on CUDA. No file starts
 subprocesses, so there is no MPI or thread-independence run.
 
 Each file runs on its own after `test/helpers/layouts.jl`, which holds the layouts under
 test (each at its default shape and at one whose roots differ along every
-dimension, a graded seven-patch ball and a graded shell among them),
+dimension, a graded seven-patch ball, a graded thirteen-patch ball and a
+graded shell among them),
 random points in and half a root past a box, and Gauss–Legendre
 quadrature.
 
 | File | What it asserts |
 |---|---|
-| `map_tests.jl` | `isbits`; the Jacobian to 1e-14 and the Hessian to 1e-13 against ForwardDiff, half a root past every box; the frame against `|det J| J⁻¹`; `Σ_d ∂_d S[d] = 0` to 1e-14 of `∂S`; `Float64x2` against `BigFloat` to 1e-29, with ForwardDiff over `Float64x2`; the volume factors; `logical_speed` against `eigvals`; `affine_map`; outward radial axes; `inner_radius` and `outer_radius`; the constructors' refusals |
+| `map_tests.jl` | `isbits`; the Jacobian to 1e-14 and the Hessian to 1e-13 against ForwardDiff, half a root past every box; the frame against `|det J| J⁻¹`; `Σ_d ∂_d S[d] = 0` to 1e-14 of `∂S`; `Float64x2` against `BigFloat` to 1e-29, with ForwardDiff over `Float64x2`; the volume factors; `logical_speed` against `eigvals`; `affine_map`; outward radial axes; `inner_radius` and `outer_radius`; the graded radius at `Rm`, `Rg` and `R1`, uniform inside the knee to within `e^{−β(ξg − ξ_k)}`, twice it at the knee, growing by `e^β` a root beyond, its knee in `Float32`, and inverted; the constructors' refusals |
 | `atlas_tests.jl` | `chart_locate` inverts `chart_map` inside, on faces, edges and corners, and past the boxes; a point just past a glued face is in the patch the glue names; points outside the domain, inside the shell's inner sphere and the shell's origin are `nothing`; every declared alignment to 1e-12 of a spacing at the ghosts three spacings past each box, at 6 and 8 points per root, vertex- and cell-centered, every declared pair reached; an undeclared coordinate off the nodes somewhere; the declarations named in TreeAMR's plan; `chart_aligned` is TreeAMR's |
 | `forest_tests.jl` | each forest builds, uniform and refined, and passes its check; keywords pass through, `glue` and `extents` refused; the check refuses other layouts, roots, a cut ring and TreeWaveOLDG's inward glue, at the root level and refined; a glued face is one surface under both maps; the outer boundary is the outermost shells' high faces, the shell's inner sphere every patch's low face; a reflecting kind refused on the balls and the shell |
 | `volume_tests.jl` | `√g` integrates to `π(r1² − r0²)`, `4πR³/3` and `4π(R1³ − R0³)/3` to 1e-13, 1e-12 and 1e-12, the cube to `(2Lc)³`, each layer's shells alike |
-| `symmetric_tests.jl` | every symmetry of the graded seven-patch ball, the thirteen-patch ball and the graded six-patch shell: the forest builds and passes its check, with its patches, mirror labels and turn; every glued face one surface, or a turned one the turn's image of the face across, to 1e-12; every point of the full ball, the removed shells' wedges included, folded into a kept box and carried back by the reported symmetry, to 1e-12; `√g` integrating to the kept share of the volume; plain bits and concrete types; the tie rule on all three; and TreeAMR's interpolated ghosts on the reduced seven-patch ball and shell equal to the full ones' to 1e-12 |
-| `unified_tests.jl` | on the annulus, both balls, the shell, the seven-patch ball under every symmetry, the thirteen-patch ball under the bitant and the shell under the octant and the quarter turn, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
+| `symmetric_tests.jl` | every symmetry of the graded seven-patch ball, the graded thirteen-patch ball and the graded six-patch shell: the forest builds and passes its check, with its patches, mirror labels and turn; every glued face one surface, or a turned one the turn's image of the face across, to 1e-12; every point of the full ball, the removed shells' wedges included, folded into a kept box and carried back by the reported symmetry, to 1e-12; `√g` integrating to the kept share of the volume; plain bits and concrete types; the tie rule on all three; and TreeAMR's interpolated ghosts on the reduced seven-patch ball and shell equal to the full ones' to 1e-12 |
+| `unified_tests.jl` | on the annulus, both balls, a graded thirteen-patch ball, the shell, the seven-patch ball under every symmetry, the thirteen-patch ball under the bitant and the shell under the octant and the quarter turn, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
 | `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32` |
 
 The kernel test runs on the CPU backend in the suite, where it must equal
@@ -579,7 +632,8 @@ the host's and the Hessian compounds them:
 TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests
 ```
 
-It passed on 2026-12-12 with Metal 1.11.1, all eight layouts.
+It passed on 2026-12-13 with Metal 1.11.1, all nine layouts, the graded
+thirteen-patch ball's Newton inverse among them.
 
 ## Known limitations and open questions
 
@@ -588,10 +642,15 @@ It passed on 2026-12-12 with Metal 1.11.1, all eight layouts.
   `patch_keywords` (with `npatches`, `patch_roots`, `patch_extents`)
   would let it compare the glue tables directly. **(open)**
 - **`logical_speed` needs `acos`**, so it does not run in MultiFloats.
-- **No equiangular shells**, no radial map on the thirteen-patch ball's
-  outer shells other than linear in `r`, and no grading on its inner
-  shells, as in TreeWaveOLDG; the six-patch shell's radius takes the
-  seven-patch ball's exponential grading.
+- **No equiangular shells**, and no grading on the thirteen-patch ball's
+  inner shells, as in TreeWaveOLDG. Its outer shells' radius is linear or
+  the smooth uniform-then-growing one; the six-patch shell's radius takes
+  the seven-patch ball's exponential grading, which grows from its inner
+  sphere on.
+- **The graded radius has one growth rate.** A second, steeper one beyond
+  TreeGeneralizedHarmonic's `r_res` would save little: at 5 % a cell the
+  spacing covers the far region in tens of planes. **(open, if a
+  measurement asks for it)**
 - **No per-patch face kinds** in TreeAMR: with the outer sphere now
   every outermost shell's high face, the unglued faces of a ball are all
   `(p, k, 2)`, but the cube is glued on all six faces, so a per

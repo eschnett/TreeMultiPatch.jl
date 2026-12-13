@@ -10,8 +10,8 @@
 
 using KernelAbstractions: @kernel, @index, @Const
 
-# The layouts with their field-set keywords: the full ones, the
-# seven-patch ball under every symmetry, the thirteen-patch ball under the
+# The layouts with their field-set keywords: the full ones, a graded
+# thirteen-patch ball among them, the seven-patch ball under every symmetry, the thirteen-patch ball under the
 # mirror where TreeGeneralizedHarmonic found the halving of an odd
 # variable at a glue, and the shell under the octant and the quarter turn. A field set has two variables, the second odd in
 # every mirrored axis, and both scalars under a turn.
@@ -20,6 +20,8 @@ function unified_layouts()
                   ("seven-patch (2, 1)", SevenPatchBall(1.0, 3.0, (2, 1)), (;)),
                   ("thirteen-patch (2, 1, 1)", ThirteenPatchBall(1.0, 2.0, 3.0, (2, 1, 1)),
                    (;)),
+                  ("thirteen-patch (2, 1, 1), graded",
+                   ThirteenPatchBall(1.0, 2.0, 3.0, (2, 1, 1); grading=(2.5, 1.0)), (;)),
                   ("six-patch shell (2, 1)", SixPatchShell(1.0, 2.0, (2, 1)), (;))]
     reduced = Any[("seven-patch (2, 1), $sym", SevenPatchBall(1.0, 3.0, (2, 1); symmetry=sym),
                 sym)

@@ -25,9 +25,10 @@ Four layouts:
   four patches in polar coordinates;
 - `SevenPatchBall(Lc, R1, (n, m); grading)`: the ball `|x| ≤ R1` as a cube
   and six shells that blend its faces into the sphere;
-- `ThirteenPatchBall(Lc, Rm, R1, (n, m, m′))`: the seven-patch ball out to
-  `|x| = Rm` and six shells around it whose radial coordinate is the
-  radius;
+- `ThirteenPatchBall(Lc, Rm, R1, (n, m, m′); grading)`: the seven-patch
+  ball out to `|x| = Rm` and six shells around it whose radial coordinate
+  is the radius, graded with `grading = (Rg, β)`: a uniform radial spacing
+  out to `Rg`, growing by `e^β` a root beyond it;
 - `SixPatchShell(R0, R1, (n, m); grading)`: the shell `R0 ≤ |x| ≤ R1`, a
   ball with a ball excised, as six shells over the faces of a cube whose
   radial coordinate is the radius.
