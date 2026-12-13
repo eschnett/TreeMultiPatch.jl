@@ -9,8 +9,10 @@ const SYMMETRIC_BALLS = [
     "seven-patch (2, 2), graded" => (; symmetry) -> SevenPatchBall(1, 2.5, (2, 2);
                                                                     grading=0.7,
                                                                     symmetry=symmetry),
-    "thirteen-patch (4, 2, 3)" => (; symmetry) -> ThirteenPatchBall(0.75, 2, 4, (4, 2, 3);
-                                                                     symmetry=symmetry),
+    "thirteen-patch (4, 2, 3), graded" => (; symmetry) -> ThirteenPatchBall(0.75, 2, 4,
+                                                                             (4, 2, 3);
+                                                                             grading=(3, 1.5),
+                                                                             symmetry=symmetry),
     "six-patch shell (2, 3), graded" => (; symmetry) -> SixPatchShell(1, 2.5, (2, 3);
                                                                        grading=0.5,
                                                                        symmetry=symmetry)]

@@ -92,6 +92,10 @@ end
 @inline sincos_local(x) = (sin(x), cos(x))
 @inline atan_local(y, x) = atan(y, x)
 
+# `e^x - 1` without the cancellation near `x = 0`: Base's, which MultiFloats
+# does not have either, and the extensions' for its numbers and their duals.
+@inline expm1_local(x) = expm1(x)
+
 """
     layout_patches(layout) -> Vector
 

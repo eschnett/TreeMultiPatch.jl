@@ -77,6 +77,58 @@ end
     return (z, z, z, R0 + (R1 - R0) * ρ, (R1 - R0) * ρ′ / m, (R1 - R0) * ρ″ / m^2)
 end
 
+# The thirteen-patch ball's graded radius: the spacing `r′ ∝ 1 + u`, `u =
+# e^{β(ξ_k - ξg)}`, uniform to within `e^{-β(ξg - ξ_k)}` inside the knee
+# `ξg` and growing by `e^β` a root beyond it, smooth throughout. `P` is its
+# integral from 0, `ξ_k + (u - e^{-βξg})/β`, written `ξ_k - u (e^{-βξ_k} -
+# 1)/β`, which neither cancels near `ξ_k = 0` nor overflows where `e^{βξ_k}`
+# would; with its first and second derivatives.
+@inline function growth(ξk, ξg, β)
+    u = exp(β * (ξk - ξg))
+    return ξk - u * expm1_local(-β * ξk) / β, 1 + u, β * u
+end
+
+# The outer shell's `A = 0` and `B = r = Rm + (R1 - Rm) P(ξ_k)/P(m′)`, the
+# graded radius from `Rm` at `ξ_k = 0` to `R1` at `ξ_k = m′`.
+@inline function growth_profile(ξk, m′, Rm, R1, ξg, β)
+    z = zero(ξk)
+    P, P′, P″ = growth(ξk, ξg, β)
+    K = (R1 - Rm) / first(growth(oftype(ξk, m′), ξg, β))
+    return (z, z, z, Rm + K * P, K * P′, K * P″)
+end
+
+# Its inverse: `ξ_k` at the fraction `ρ` of the way from `Rm` to `R1`, the
+# root of `P(ξ_k) = s = ρ P(m′)`. `P` is increasing and convex, and both
+# `P ≥ ξ_k` and `P ≥ (u - e^{-βξg})/β` for `ξ_k ≥ 0`, so the smaller of
+# their roots lies above `P`'s, and Newton's iteration from there falls
+# monotonically onto it; it stops where rounding stops the fall.
+@inline function growth_radial(ρ, m′, ξg, β)
+    M = oftype(ρ, m′)
+    s = ρ * first(growth(M, ξg, β))
+    ξ = min(s, ξg + log(β * s + exp(-β * ξg)) / β)
+    for _ in 1:64
+        P, P′, _ = growth(ξ, ξg, β)
+        ξn = ξ - (P - s) / P′
+        ξn < ξ || break
+        ξ = ξn
+    end
+    return clamp(ξ, zero(ρ), M)
+end
+
+# The knee `ξg` that puts the radius `Rg` on it, `r(ξg) = Rg`, by
+# bisection: `r(ξg)`'s fraction of the way from `Rm` to `R1`, `P(ξg)/P(m′)`
+# with the knee at `ξg`, rises from 0 to 1 as `ξg` goes from 0 to `m′`.
+function growth_knee(Rm, Rg, R1, m′, β)
+    γ = (Rg - Rm) / (R1 - Rm)
+    lo, hi = zero(γ), oftype(γ, m′)
+    while true
+        mid = (lo + hi) / 2
+        lo < mid < hi || return mid
+        frac = first(growth(mid, mid, β)) / first(growth(oftype(γ, m′), mid, β))
+        frac < γ ? (lo = mid) : (hi = mid)
+    end
+end
+
 @inline shell_position(f, A, B) =
     (nf = sqrt(f[1]^2 + f[2]^2 + f[3]^2); ntuple(i -> A * f[i] + (B / nf) * f[i], Val(3)))
 
@@ -271,8 +323,8 @@ end
 ball_ties(b) = b.turnties ? :turn : :mirror
 
 """
-    ThirteenPatchBall{T}(Lc, Rm, R1, roots; ties=:mirror)
-    ThirteenPatchBall(Lc, Rm, R1, roots; ties, symmetry=nothing)
+    ThirteenPatchBall{T}(Lc, Rm, R1, roots; grading=nothing, ties=:mirror)
+    ThirteenPatchBall(Lc, Rm, R1, roots; grading=nothing, ties, symmetry=nothing)
     ThirteenPatchBall{T}(ball)
 
 The ball `|x| ≤ R1` as thirteen patches, with `roots = (n, m, m′)`: the
@@ -289,11 +341,23 @@ the radius.
   of `m′` roots along `k` and `n` along the other two:
 
       c_k = s,   c_j = 2ξ_j/n - 1 (j ≠ k)
-      x = (Rm + (R1 - Rm) ξ_k/m′) c/|c|
+      x = r(ξ_k) c/|c|,   r(ξ_k) = Rm + (R1 - Rm) ξ_k/m′   (no grading)
 
   so that `ξ_k` is a function of `r = |x|` alone, increasing outward, and
   the other two coordinates of `x/r` alone, the same functions as on the
   inner shells' outer face.
+
+With `grading = (Rg, β)` the outer shells' radius is uniform out to
+about `Rg` and grows beyond it, smoothly:
+
+    r′(ξ_k) ∝ 1 + e^{β(ξ_k - ξg)},   r(0) = Rm,   r(ξg) = Rg,   r(m′) = R1
+
+The radial spacing is uniform to within `e^{-β(ξg - ξ_k)}` inside `Rg`,
+twice that at `Rg`, and grows by a factor `e^β` a root beyond: a wave zone
+inside `Rg` at one spacing, and a far region whose spacing may grow. The
+constructor finds the knee `ξg`; `Rm < Rg < R1` and `β > 0`. The map is
+smooth, its Hessian included, and `chart_locate` inverts the radius by
+Newton's iteration.
 
 The cube–shell glue is the seven-patch ball's; each inner shell's outer
 face is glued to the outer shell's inner face over the same cube face by
@@ -301,22 +365,25 @@ the identity, high to low; and the shells of each layer are glued to each
 other by the seven-patch ball's quarter turns. So the outer sphere is
 every outer shell's high face along `k`. Because the coordinates are
 shared, [`chart_aligned`](@ref) declares the radius between two outer
-shells and both angles between an inner and an outer shell over the same
-face. On an outer shell `√g = r² r′ ⋅ (2/n)² (1 + c_a² + c_b²)^{-3/2}`,
-`r′ = (R1 - Rm)/m′`, a radial factor times an angular one that is the
-same on all six ([`factored_volume`](@ref)). `Rm > √3 Lc` and `R1 > Rm`.
-`ThirteenPatchBall{T}(ball)` is the same ball with its parameters in `T`.
-`ties` is [`SevenPatchBall`](@ref)'s.
+shells, graded or not, and both angles between an inner and an outer
+shell over the same face. On an outer shell `√g = r² r′ ⋅ (2/n)² (1 +
+c_a² + c_b²)^{-3/2}`, `r′ = dr/dξ_k`, a radial factor times an angular
+one that is the same on all six ([`factored_volume`](@ref)). `Rm > √3 Lc`
+and `R1 > Rm`. `ThirteenPatchBall{T}(ball)` is the same ball with its
+parameters in `T`. `ties` is [`SevenPatchBall`](@ref)'s.
 """
 struct ThirteenPatchBall{T} <: PatchLayout{3,T}
     Lc::T
     Rm::T
     R1::T
     roots::NTuple{3,Int}
+    Rg::T                        # the grading's radius; R1 without one
+    growth::T                    # β, per root; 0 without a grading
+    knee::T                      # ξg, r(ξg) = Rg; m′ without a grading
     turnties::Bool               # ties = :turn
 
     function ThirteenPatchBall{T}(Lc, Rm, R1, roots::NTuple{3,Integer};
-                                  ties=:mirror) where {T}
+                                  grading=nothing, ties=:mirror) where {T}
         0 < Lc || throw(ArgumentError(
             "the cube's half-width Lc must be positive, got $Lc"))
         Rm > sqrt(3) * Lc || throw(ArgumentError(
@@ -328,22 +395,55 @@ struct ThirteenPatchBall{T} <: PatchLayout{3,T}
         all(>(0), roots) || throw(ArgumentError(
             "every patch of the ball needs a positive number of roots along each " *
             "dimension, got $roots"))
-        return new{T}(T(Lc), T(Rm), T(R1), Int.(roots), turn_ties(ties))
+        Rg, β, ξg = outer_grading(T, T(Rm), T(R1), Int(roots[3]), grading)
+        return new{T}(T(Lc), T(Rm), T(R1), Int.(roots), Rg, β, ξg, turn_ties(ties))
     end
 end
 
-function ThirteenPatchBall{T}(Lc, Rm, R1, roots; ties=:mirror) where {T}
+# The outer shells' `(Rg, β, ξg)` in `T` from `grading = (Rg, β)`, and `(R1,
+# 0, m′)` without one.
+function outer_grading(::Type{T}, Rm, R1, m′, grading) where {T}
+    grading === nothing && return R1, zero(T), T(m′)
+    grading isa Tuple{Real,Real} || throw(ArgumentError(
+        "the outer shells' grading is (Rg, β), the radius out to which their radial " *
+        "spacing is uniform and its growth rate per root beyond it, got " *
+        "$(repr(grading))"))
+    Rg, β = T(grading[1]), T(grading[2])
+    Rm < Rg < R1 || throw(ArgumentError(
+        "the grading's radius Rg = $Rg, where the outer shells' radial spacing starts " *
+        "to grow, must lie between the middle radius Rm = $Rm and the outer radius " *
+        "R1 = $R1"))
+    0 < β < Inf || throw(ArgumentError(
+        "the grading's growth rate β = $β per root must be positive and finite; a " *
+        "radius linear in ξ_k is grading = nothing"))
+    ξg = growth_knee(Rm, Rg, R1, m′, β)
+    # The knee found puts `Rg` on the radius unless `e^{β(m′ - ξg)}`, the
+    # growth from `Rg` to `R1`, overflows `T`.
+    Pm = first(growth(T(m′), ξg, β))
+    γ = (Rg - Rm) / (R1 - Rm)
+    isfinite(Pm) && abs(first(growth(ξg, ξg, β)) / Pm - γ) <= sqrt(eps(T)) * γ ||
+        throw(ArgumentError(
+            "the outer shells' radial spacing would grow from Rg = $Rg to R1 = $R1 by " *
+            "more than $T holds at β = $β per root; a smaller β, or Rg nearer R1"))
+    return Rg, β, ξg
+end
+
+# `grading` as `ThirteenPatchBall`'s constructor takes it.
+ball_grading(b::ThirteenPatchBall) = iszero(b.growth) ? nothing : (b.Rg, b.growth)
+
+function ThirteenPatchBall{T}(Lc, Rm, R1, roots; grading=nothing, ties=:mirror) where {T}
     length(roots) == 3 || throw(ArgumentError(
         "the thirteen-patch ball takes roots = (n, m, m′), the cube's per side and the " *
         "inner and outer shells' radial ones, got $(repr(roots))"))
-    return ThirteenPatchBall{T}(Lc, Rm, R1, Tuple(roots); ties=ties)
+    return ThirteenPatchBall{T}(Lc, Rm, R1, Tuple(roots); grading=grading, ties=ties)
 end
 ThirteenPatchBall{T}(b::ThirteenPatchBall) where {T} =
-    ThirteenPatchBall{T}(b.Lc, b.Rm, b.R1, b.roots; ties=ball_ties(b))
-function ThirteenPatchBall(Lc, Rm, R1, roots; symmetry=nothing,
+    ThirteenPatchBall{T}(b.Lc, b.Rm, b.R1, b.roots; grading=ball_grading(b),
+                         ties=ball_ties(b))
+function ThirteenPatchBall(Lc, Rm, R1, roots; grading=nothing, symmetry=nothing,
                            ties=symmetry_ties(symmetry))
     b = ThirteenPatchBall{float(promote_type(typeof(Lc), typeof(Rm), typeof(R1)))}(
-        Lc, Rm, R1, roots; ties=ties)
+        Lc, Rm, R1, roots; grading=grading, ties=ties)
     return symmetry === nothing ? b : symmetric(b, symmetry)
 end
 
@@ -387,10 +487,17 @@ radial_dimension(b::Ball, p) = first(ball_shell(b, p))
 end
 @inline function shell_profile(b::ThirteenPatchBall, p, ξ, ::Type{R}) where {R}
     k, s, outer = ball_shell(b, p)
-    prof = outer ?
-        radius_profile(ξ[k], b.roots[3], convert(R, b.Rm), convert(R, b.R1), zero(R)) :
-        blended_profile(ξ[k], b.roots[2], convert(R, b.Rm), zero(R))
-    return k, s, prof
+    outer || return k, s, blended_profile(ξ[k], b.roots[2], convert(R, b.Rm), zero(R))
+    return k, s, outer_profile(b, ξ[k], R)
+end
+
+# The outer shells' radius at `ξ_k`: linear in `ξ_k` for `growth = 0`,
+# what it was before the grading, otherwise graded.
+@inline function outer_profile(b::ThirteenPatchBall, ξk, ::Type{R}) where {R}
+    m′ = b.roots[3]
+    Rm, R1, β = convert(R, b.Rm), convert(R, b.R1), convert(R, b.growth)
+    iszero(β) && return radius_profile(ξk, m′, Rm, R1, zero(R))
+    return growth_profile(ξk, m′, Rm, R1, convert(R, b.knee), β)
 end
 
 @inline function TreeAMR.chart_map(b::Ball, ξ, p)
@@ -450,7 +557,11 @@ end
         return with_radial(ξ, ξk, k), shell_index(k, s)
     end
     inside_sphere(r2, R1) || return nothing
-    ξk = clamp(m′ * ((sqrt(r2) - Rm) / (R1 - Rm)), zero(R), convert(R, m′))
+    β = convert(R, b.growth)
+    ξk = iszero(β) ?
+        clamp(m′ * ((sqrt(r2) - Rm) / (R1 - Rm)), zero(R), convert(R, m′)) :
+        growth_radial(clamp((sqrt(r2) - Rm) / (R1 - Rm), zero(R), one(R)), m′,
+                      convert(R, b.knee), β)
     return with_radial(ξ, ξk, k), 6 + shell_index(k, s)
 end
 
@@ -492,10 +603,14 @@ angular_class(::ThirteenPatchBall, p) = p >= 8 ? 8 : p
 
 @inline function radial_volume(b::ThirteenPatchBall, ξk, p)
     R = promote_type(typeof(b.Rm), typeof(ξk))
-    Rm, R1 = convert(R, b.Rm), convert(R, b.R1)
-    m′ = b.roots[3]
-    r = Rm + (R1 - Rm) * (ξk / m′)
-    return r^2 * ((R1 - Rm) / m′)
+    if iszero(b.growth)
+        Rm, R1 = convert(R, b.Rm), convert(R, b.R1)
+        m′ = b.roots[3]
+        r = Rm + (R1 - Rm) * (ξk / m′)
+        return r^2 * ((R1 - Rm) / m′)
+    end
+    _, _, _, r, r′, _ = outer_profile(b, convert(R, ξk), R)
+    return r^2 * r′
 end
 
 @inline angular_volume(b::ThirteenPatchBall, ξ⊥, p) = gnomonic_volume(b.roots[1], ξ⊥)

@@ -18,9 +18,9 @@ const chart_hessian = TreeAMR.chart_hessian
 const chart_locate = TreeAMR.chart_locate
 
 # Each layout at its default shape and at one whose roots differ along
-# every dimension, a graded seven-patch ball and a graded shell among
-# them, so that a confusion of `n` and `m` or of the shells' dimensions
-# shows.
+# every dimension, a graded seven-patch ball, a graded thirteen-patch
+# ball and a graded shell among them, so that a confusion of `n` and `m`
+# or of the shells' dimensions shows.
 const LAYOUTS = [
     "annulus (2, 1)" => PolarAnnulus(1, 2, (2, 1)),
     "annulus (3, 2)" => PolarAnnulus(0.5, 2.25, (3, 2)),
@@ -28,6 +28,8 @@ const LAYOUTS = [
     "seven-patch (3, 2), graded" => SevenPatchBall(1, 2.5, (3, 2); grading=0.7),
     "thirteen-patch (2, 1, 1)" => ThirteenPatchBall(1, 2, 3, (2, 1, 1)),
     "thirteen-patch (4, 2, 3)" => ThirteenPatchBall(0.75, 2, 4, (4, 2, 3)),
+    "thirteen-patch (4, 2, 3), graded" => ThirteenPatchBall(0.75, 2, 4, (4, 2, 3);
+                                                            grading=(3, 1.5)),
     "six-patch shell (2, 1)" => SixPatchShell(1, 2, (2, 1)),
     "six-patch shell (3, 2), graded" => SixPatchShell(0.5, 2.25, (3, 2); grading=0.7),
 ]

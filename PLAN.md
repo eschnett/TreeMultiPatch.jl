@@ -9,6 +9,7 @@
   - [M4 — Symmetric balls](#m4--symmetric-balls)
   - [M5 — Unified states](#m5--unified-states)
   - [M6 — The six-patch shell](#m6--the-six-patch-shell)
+  - [M7 — A graded radius on the thirteen-patch ball](#m7--a-graded-radius-on-the-thirteen-patch-ball)
 
 The package is TreeAMR's M20 step 1; its milestones follow that plan
 (TreeAMR's `PLAN.md`, "M20 — TreeMultiPatch, and finite differences on
@@ -83,3 +84,21 @@ its forest and both spheres unglued, its volume), every symmetry of it
 the reduced-ball tests, its interpolated ghosts reduced equal to the full
 shell's, and the unified rule on it; the local run and the gate pass on
 the pull request; version 0.1.3 is registered (Erik's step).
+
+### M7 — A graded radius on the thirteen-patch ball
+
+TreeGeneralizedHarmonic's request (its `CODE.md`, "Upstream
+prerequisites", item 8; its `PLAN.md`, steps B5 and H5): the outer
+shells' radial spacing uniform through its wave zone and growing beyond.
+`ThirteenPatchBall(…; grading = (Rg, β))`, the smooth profile `r′ ∝ 1 +
+e^{β(ξ_k − ξg)}` (Erik's choice of 2026-12-13, over the seven-patch ball's
+exponential grading and over a second layer of shells glued at `Rg`).
+The design is in [CODE.md](CODE.md#the-balls).
+
+*Done when* the graded ball passes every test the other layouts do (the
+maps against ForwardDiff past the box, `Float64x2` against `BigFloat`, the
+atlas, the alignment of its radius, its volume, every symmetry, the
+unified rule), the profile's own claims hold (uniform inside the knee,
+`e^β` a root beyond, `Rg` on the knee), the ungraded ball is unchanged;
+the local run and the gate pass on the pull request; version 0.1.4 is
+registered (Erik's step).
