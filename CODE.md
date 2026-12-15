@@ -49,9 +49,8 @@ functions only, with `[compat] TreeAMR = "0.4"`, an ordinary range
 over the release that moves to KernelAbstractions 0.10, whose CPU backend
 compiles a kernel as device code, as a GPU's does; its API is 0.3's, and
 0.3.3 is the first with the unified rule's `isunified` and the fix for a
-mirror plane at an interpolated glue ([Unified states](#unified-states)).
-**(open)** Until TreeAMR 0.4.0 is registered, both environments take it
-from its pull request's branch through `[sources]`; `chart_aligned` (below, under [The
+mirror plane at an interpolated glue ([Unified states](#unified-states));
+`chart_aligned` (below, under [The
 atlas](#the-atlas)) is there since 0.2.12. A need for an internal would
 mean the thing belongs in TreeAMR, exported.
 MultiFloats and ForwardDiff are weak dependencies, for the extensions

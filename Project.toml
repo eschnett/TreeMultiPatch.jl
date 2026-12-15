@@ -14,11 +14,6 @@ MultiFloats = "bdf0d083-296b-4888-a5b6-7498122e68a5"
 TreeMultiPatchForwardDiffExt = "ForwardDiff"
 TreeMultiPatchMultiFloatsExt = "MultiFloats"
 
-# TreeAMR 0.4.0 is not registered yet: its pull request's branch, until
-# it is.
-[sources]
-TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/amdgpu-kernel-abstractions-conflict-e9f786"}
-
 [compat]
 ForwardDiff = "1"
 MultiFloats = "3.3.2"

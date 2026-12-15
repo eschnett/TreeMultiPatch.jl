@@ -120,6 +120,5 @@ ci/gate.sh collect --site symmetry --post
   a write deploy key behind the `DOCUMENTER_KEY` secret, as in TreeAMR.
 - `Manifest.toml` files are gitignored; `test/Project.toml` locates the
   package through `[sources]`, and bounds TreeAMR at `0.4` and
-  KernelAbstractions at `0.10`; until TreeAMR 0.4.0 is registered, both
-  environments take it from its pull request's branch there.
+  KernelAbstractions at `0.10`.
 - Julia 1.13, the floor of every Tree* package.

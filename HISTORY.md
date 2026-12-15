@@ -281,9 +281,10 @@ backend, PoCL, compiles a kernel as device code; its API is 0.3's.
 Everything in `src/` at a point already ran in a kernel on Metal and
 CUDA, so the package's change was the bound: `[compat] TreeAMR` rose
 from `"0.3.3"` to `"0.4"`, the test environment's from `"0.3.4"` to
-`"0.4"` beside `KernelAbstractions = "0.10"`, and until 0.4.0 is
-registered both environments take TreeAMR from its pull request's branch
-through `[sources]`. Two tests had relied on the CPU running a kernel as
+`"0.4"` beside `KernelAbstractions = "0.10"`; the two environments took
+TreeAMR from its pull request's branch through `[sources]` until 0.4.0
+was registered the same day, and the suite then passed against the
+registered release. Two tests had relied on the CPU running a kernel as
 plain Julia. The RK4 test's data multiplied its mirror factors by `prod`
 over `1:D`, a reduction over a range, which PoCL refuses ("Recursion
 detected", `mapreduce_impl`); it multiplies over a tuple. And the kernel

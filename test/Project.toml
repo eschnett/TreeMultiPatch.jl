@@ -17,5 +17,4 @@ KernelAbstractions = "0.10"
 TreeAMR = "0.4"
 
 [sources]
-TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/amdgpu-kernel-abstractions-conflict-e9f786"}
 TreeMultiPatch = {path = ".."}
