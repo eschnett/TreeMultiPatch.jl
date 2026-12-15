@@ -13,7 +13,9 @@ TreeMultiPatch = "7cd1219e-1b18-4d4d-a931-ceef91256e6d"
 # which every TreeAMR release from 0.3.4 on ships; the package itself
 # needs only the root `Project.toml`'s bound.
 [compat]
-TreeAMR = "0.3.4"
+KernelAbstractions = "0.10"
+TreeAMR = "0.4"
 
 [sources]
+TreeAMR = {url = "https://github.com/eschnett/TreeAMR.jl", rev = "eschnett-claude/amdgpu-kernel-abstractions-conflict-e9f786"}
 TreeMultiPatch = {path = ".."}

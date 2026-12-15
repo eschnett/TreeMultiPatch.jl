@@ -13,6 +13,7 @@
   - [M5 — Unified states](#m5--unified-states)
   - [M6 — The six-patch shell](#m6--the-six-patch-shell)
   - [M7 — A graded radius on the thirteen-patch ball](#m7--a-graded-radius-on-the-thirteen-patch-ball)
+  - [TreeAMR 0.4](#treeamr-04)
 
 ## Origin
 
@@ -272,3 +273,21 @@ knee, growing by `e^β` a root beyond, and the inverse to `10⁻¹⁴`. The
 local run, 171,307 assertions, took 85 s; the kernel test passed on Metal
 (1.11.1), the graded ball's maps and Newton inverse in `Float32` among
 them. The version is 0.1.4.
+
+### TreeAMR 0.4
+
+2026-12-15. TreeAMR 0.4.0 moved to KernelAbstractions 0.10, whose CPU
+backend, PoCL, compiles a kernel as device code; its API is 0.3's.
+Everything in `src/` at a point already ran in a kernel on Metal and
+CUDA, so the package's change was the bound: `[compat] TreeAMR` rose
+from `"0.3.3"` to `"0.4"`, the test environment's from `"0.3.4"` to
+`"0.4"` beside `KernelAbstractions = "0.10"`, and until 0.4.0 is
+registered both environments take TreeAMR from its pull request's branch
+through `[sources]`. Two tests had relied on the CPU running a kernel as
+plain Julia. The RK4 test's data multiplied its mirror factors by `prod`
+over `1:D`, a reduction over a range, which PoCL refuses ("Recursion
+detected", `mapreduce_impl`); it multiplies over a tuple. And the kernel
+test held the CPU to the host's values within 4 ulps, "the same code on
+the same libm", which no longer holds: the graded seven-patch ball
+came out 4.5 ulps from the host's. The CPU now meets a device's
+`Float64` bound, 1e-12 of the `Float64` values. The version is 0.1.5.
