@@ -45,10 +45,12 @@ layout costs no TreeAMR release (TreeAMR's `PLAN.md`, M20, "Why a package
 and not TreeAMR").
 
 Dependencies: TreeAMR, through its exports and its public `chart_*`
-functions only, with `[compat] TreeAMR = "0.3.3"`, an ordinary range
-from the first release with the unified rule's `isunified` and the fix
-for a mirror plane at an interpolated glue ([Unified
-states](#unified-states)); `chart_aligned` (below, under [The
+functions only, with `[compat] TreeAMR = "0.4"`, an ordinary range
+over the release that moves to KernelAbstractions 0.10, whose CPU backend
+compiles a kernel as device code, as a GPU's does; its API is 0.3's, and
+0.3.3 is the first with the unified rule's `isunified` and the fix for a
+mirror plane at an interpolated glue ([Unified states](#unified-states));
+`chart_aligned` (below, under [The
 atlas](#the-atlas)) is there since 0.2.12. A need for an internal would
 mean the thing belongs in TreeAMR, exported.
 MultiFloats and ForwardDiff are weak dependencies, for the extensions
@@ -617,16 +619,19 @@ quadrature.
 | `unified_tests.jl` | on the annulus, both balls, a graded thirteen-patch ball, the shell, the seven-patch ball under every symmetry, the thirteen-patch ball under the bitant and the shell under the octant and the quarter turn, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
 | `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32` |
 
-The kernel test runs on the CPU backend in the suite, where it must equal
-the host to 4 ulps, since it is the same code on the same libm. On a
-device it runs from an environment that has the device package, since
-the test environment does not (a scratch environment that develops this
-checkout and adds the device package and the test dependencies; stacking
-the global environment onto `test` mixes KernelAbstractions versions):
-on Metal in `Float32`, to 1e-4 of the `Float64` values, and on CUDA, the
-gate's device half, in `Float32` to the same bound and in `Float64` to
-1e-12, since a device's `sin`, `sqrt` and `exp` round differently from
-the host's and the Hessian compounds them:
+The kernel test runs on the CPU backend in the suite, in `Float64` to
+1e-12 of the host's values: from TreeAMR 0.4 (KernelAbstractions 0.10)
+the CPU backend is PoCL, which compiles the kernel as device code with
+its own math library, so the CPU is held to a device's bound rather than
+to the host's own rounding. On a device it runs from an environment that
+has the device package, since the test environment does not (a scratch
+environment that develops this checkout and adds the device package and
+the test dependencies; stacking the global environment onto `test` mixes
+KernelAbstractions versions): on Metal in `Float32`, to 1e-4 of the
+`Float64` values, and on CUDA, the gate's device half, in `Float32` to
+the same bound and in `Float64` to 1e-12, since a device's `sin`, `sqrt`
+and `exp` round differently from the host's and the Hessian compounds
+them:
 
 ```bash
 TREEMULTIPATCH_TEST_BACKEND=metal julia --project=<env> test/runtests.jl device_tests

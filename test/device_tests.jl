@@ -76,8 +76,7 @@ end
     everything_kernel!(BACKEND, 64)(out, L, dξs, dps; ndrange=length(ξs))
     synchronize(BACKEND)
     got = Array(out)
-    # The host's values, in the device's type and in Float64.
-    host = reduce(hcat, [collect(everything(L, ξs[j], Int(ps[j]))) for j in eachindex(ξs)])
+    # The host's values in Float64.
     ref = reduce(hcat, [collect(everything(layout, Float64.(ξs[j]), Int(ps[j])))
                         for j in eachindex(ξs)])
     @test all(isfinite, got)
@@ -87,14 +86,13 @@ end
     @test maximum(abs.(got[(K - D + 1):K, :] .- reduce(hcat, collect.(ξs)))) <=
           100 * eps(T) * maximum(patch_roots(layout, 1))
     scale = max.(1, abs.(ref))
-    if BACKEND isa CPU
-        # The same code on the same libm: the kernel is the host.
-        @test maximum(abs.(got .- host) ./ scale) <= 4eps(T)
-    elseif T == Float64
+    if T == Float64
         # A device's `sin`, `sqrt` and `exp` are within a few ulps of the
         # host's, not equal to them, and the Hessian compounds them; what
         # matters is that the map is still the map to well past any
-        # stencil's truncation error.
+        # stencil's truncation error. The CPU is such a device from TreeAMR
+        # 0.4: KernelAbstractions 0.10 compiles the kernel with PoCL, whose
+        # math library is not Julia's.
         @test maximum(abs.(got .- ref) ./ scale) <= 1e-12
     else
         # A device's own `sin`, `sqrt` and `exp` round differently from the

@@ -158,7 +158,9 @@ end
     D = dimension(layout)
     mirrors = fs.parity === nothing ? ntuple(_ -> false, D) :
               ntuple(a -> fs.parity[2][a] === OddParity, D)
-    odd(x) = prod(a -> mirrors[a] ? x[a] : one(x[a]), 1:D)
+    # Over a tuple, not a range: the fill's kernel is device code on the
+    # CPU too (TreeAMR 0.4), and a reduction over a range recurses.
+    odd(x) = prod(ntuple(a -> mirrors[a] ? x[a] : one(x[a]), Val(length(x))))
     data(x, v) = sin(1.3 * x[1] + 0.7 * v) * cos(0.9 * x[end]) * (v == 2 ? odd(x) : 1.0)
     fill_by_coordinates!(WithPatch((ξ, p, v) -> data(chart_map(layout, ξ, p), v)), fs)
     fill_ghosts!(fs, sched; boundary=UNIFIED_HOOK)

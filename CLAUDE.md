@@ -83,8 +83,8 @@ ci/gate.sh collect --site symmetry --post
 ## Rules and sharp edges
 
 - **TreeAMR's exports and public `chart_*` only**, `[compat] TreeAMR =
-  "0.3.3"`, the first release with `isunified` and the mirror fix
-  (`CODE.md`, "Unified states"). Needing an internal means it belongs in
+  "0.4"`, KernelAbstractions 0.10, whose CPU backend compiles a kernel as
+  device code (`CODE.md`, "Unified states"). Needing an internal means it belongs in
   TreeAMR, exported.
 - **Everything at a point runs in a kernel**: `isbits` layouts, no
   allocation, concrete inferred types. No `Base.setindex` at a run-time
@@ -119,6 +119,6 @@ ci/gate.sh collect --site symmetry --post
   the gate before it is merged** ("Commands"). TagBot (`TagBot.yml`) tags each registered version and needs
   a write deploy key behind the `DOCUMENTER_KEY` secret, as in TreeAMR.
 - `Manifest.toml` files are gitignored; `test/Project.toml` locates the
-  package through `[sources]`, and bounds TreeAMR from 0.3.4, the first
-  release that ships the shared test code.
+  package through `[sources]`, and bounds TreeAMR at `0.4` and
+  KernelAbstractions at `0.10`.
 - Julia 1.13, the floor of every Tree* package.
