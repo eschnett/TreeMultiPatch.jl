@@ -11,6 +11,12 @@
 # alone (`blended_profile`, `radius_profile`). So `x` is parallel to `f`,
 # which is what inverts the map in closed form, and one routine
 # differentiates every shell (`shell_jacobian`, `shell_hessian`).
+#
+# What `chart_map`, `chart_jacobian` and `chart_hessian` evaluate is written
+# with `@ntuple`, whose counts are literal, and `ifelse`, with no closure
+# (`ntuple`, a local function, a broadcast) and no run-time index into a
+# tuple: a device compiler leaves a large closure as a call ("Code
+# structure" in CODE.md).
 
 # The shells' cube faces `(k, s)`, in patch order 2–7.
 const SHELLS = ((1, -1), (1, 1), (2, -1), (2, 1), (3, -1), (3, 1))
@@ -29,7 +35,7 @@ shell_side(s) = s == 1 ? 2 : 1
 # The cube's `x = Lc(2ξ/n - 1)`, written `(2Lc/n)ξ - Lc`, as `affine_map`
 # gives it: exact where the step `2Lc/n` and `ξ` are dyadic, so that the
 # cube's nodes lie where a brick of the same step places them.
-@inline cube_position(Lc, n, ξ) = (2Lc / n) .* ξ .- Lc
+@inline cube_position(Lc, n, ξ) = @ntuple 3 i -> (2Lc / n) * ξ[i] - Lc
 
 @inline function cube_jacobian(Lc, n, ::Type{R}) where {R}
     a, z = 2Lc / n, zero(R)
@@ -46,7 +52,7 @@ end
 # along each tangential dimension, over which logical `ξ` lies; past the
 # box, `|c_j| > 1`, it is the face's plane continued.
 @inline shell_face(Lc, n, ξ, k, s) =
-    ntuple(j -> j == k ? s * Lc : Lc * (2 * ξ[j] / n - 1), Val(3))
+    @ntuple 3 j -> ifelse(j == k, s * Lc, Lc * (2 * ξ[j] / n - 1))
 
 # The blended shell's `A = 1 - ρ` and `B = Rρ` with their first and second
 # derivatives along `ξ_k`, `ρ` the fraction of the way from the cube's
@@ -129,8 +135,10 @@ function growth_knee(Rm, Rg, R1, m′, β)
     end
 end
 
-@inline shell_position(f, A, B) =
-    (nf = sqrt(f[1]^2 + f[2]^2 + f[3]^2); ntuple(i -> A * f[i] + (B / nf) * f[i], Val(3)))
+@inline function shell_position(f, A, B)
+    nf = sqrt(f[1]^2 + f[2]^2 + f[3]^2)
+    return @ntuple 3 i -> A * f[i] + (B / nf) * f[i]
+end
 
 # The shell's `G = A + Bq`, `q = 1/|f|`, and its first derivatives, with
 # `q`'s: the parts both the Jacobian and the Hessian need. Across `k`,
@@ -139,37 +147,47 @@ end
     A, A′, _, B, B′, _ = prof
     q = inv(sqrt(f[1]^2 + f[2]^2 + f[3]^2))
     q3 = q^3
-    dq = ntuple(e -> e == k ? zero(q) : -a * f[e] * q3, Val(3))
+    dq = @ntuple 3 e -> ifelse(e == k, zero(q), -a * f[e] * q3)
     G = A + B * q
-    dG = ntuple(e -> (e == k ? A′ + B′ * q : zero(q)) + B * dq[e], Val(3))
+    dG = @ntuple 3 e -> ifelse(e == k, A′ + B′ * q, zero(q)) + B * dq[e]
     return q, q3, dq, G, dG
 end
 
 # `∂_e f_i`: `a` on the diagonal across `k`, zero otherwise.
-@inline face_derivative(e, i, k, a) = e != k && i == e ? a : zero(a)
+@inline face_derivative(e, i, k, a) = ifelse((e != k) & (i == e), a, zero(a))
 
 # `∂_e x_i = ∂_e G f_i + G ∂_e f_i`.
 @inline function shell_jacobian(f, k, a, prof)
     _, _, _, G, dG = shell_parts(f, k, a, prof)
-    return ntuple(i -> ntuple(e -> dG[e] * f[i] + G * face_derivative(e, i, k, a),
-                              Val(3)), Val(3))
+    return @ntuple 3 i -> (@ntuple 3 e -> dG[e] * f[i] + G * face_derivative(e, i, k, a))
+end
+
+# `∂_eb G` of the shell over `k`, from `shell_parts` and the profile's
+# second derivatives, with `∂_eb q = a²(3 f_e f_b q⁵ - δ_eb q³)` across `k`.
+@inline function shell_second(e, b, f, k, a, prof, q, q3, q5, dq)
+    _, _, A″, B, B′, B″ = prof
+    z = zero(q)
+    ddq = ifelse((e == k) | (b == k), z,
+                 a^2 * (3 * (f[e] * f[b]) * q5 - ifelse(e == b, q3, z)))
+    return ifelse((e == k) & (b == k), A″ + B″ * q, z) + ifelse(e == k, B′ * dq[b], z) +
+           ifelse(b == k, B′ * dq[e], z) + B * ddq
 end
 
 # `∂_e∂_b x_i = ∂_eb G f_i + ∂_e G ∂_b f_i + ∂_b G ∂_e f_i`, `f` being
-# affine in `ξ`, with `∂_eb q = a²(3 f_e f_b q⁵ - δ_eb q³)` across `k`.
+# affine in `ξ`. `∂_eb G` is formed once for each of its six components.
 @inline function shell_hessian(f, k, a, prof)
-    _, _, A″, B, B′, B″ = prof
     q, q3, dq, _, dG = shell_parts(f, k, a, prof)
     q5 = q3 * q^2
-    ddq(e, b) = e == k || b == k ? zero(q) :
-        a^2 * (3 * (f[e] * f[b]) * q5 - (e == b ? q3 : zero(q)))
-    ddG(e, b) = (e == k && b == k ? A″ + B″ * q : zero(q)) +
-                (e == k ? B′ * dq[b] : zero(q)) + (b == k ? B′ * dq[e] : zero(q)) +
-                B * ddq(e, b)
-    return ntuple(i -> ntuple(e -> ntuple(b -> ddG(e, b) * f[i] +
-                                               dG[e] * face_derivative(b, i, k, a) +
-                                               dG[b] * face_derivative(e, i, k, a),
-                                          Val(3)), Val(3)), Val(3))
+    D11 = shell_second(1, 1, f, k, a, prof, q, q3, q5, dq)
+    D12 = shell_second(1, 2, f, k, a, prof, q, q3, q5, dq)
+    D13 = shell_second(1, 3, f, k, a, prof, q, q3, q5, dq)
+    D22 = shell_second(2, 2, f, k, a, prof, q, q3, q5, dq)
+    D23 = shell_second(2, 3, f, k, a, prof, q, q3, q5, dq)
+    D33 = shell_second(3, 3, f, k, a, prof, q, q3, q5, dq)
+    ddG = ((D11, D12, D13), (D12, D22, D23), (D13, D23, D33))
+    return @ntuple 3 i -> (@ntuple 3 e -> (@ntuple 3 b ->
+        ddG[e][b] * f[i] + dG[e] * face_derivative(b, i, k, a) +
+        dG[b] * face_derivative(e, i, k, a)))
 end
 
 # Where `x` lies relative to the cube `[-Lc, Lc]³`: inside it, with the
@@ -482,13 +500,14 @@ radial_dimension(b::Ball, p) = first(ball_shell(b, p))
 # in `R`.
 @inline function shell_profile(b::SevenPatchBall, p, ξ, ::Type{R}) where {R}
     k, s, _ = ball_shell(b, p)
-    return k, s, blended_profile(ξ[k], b.roots[2], convert(R, b.R1),
+    return k, s, blended_profile(pick(ξ, k), b.roots[2], convert(R, b.R1),
                                  convert(R, b.grading))
 end
 @inline function shell_profile(b::ThirteenPatchBall, p, ξ, ::Type{R}) where {R}
     k, s, outer = ball_shell(b, p)
-    outer || return k, s, blended_profile(ξ[k], b.roots[2], convert(R, b.Rm), zero(R))
-    return k, s, outer_profile(b, ξ[k], R)
+    ξk = pick(ξ, k)
+    outer || return k, s, blended_profile(ξk, b.roots[2], convert(R, b.Rm), zero(R))
+    return k, s, outer_profile(b, ξk, R)
 end
 
 # The outer shells' radius at `ξ_k`: linear in `ξ_k` for `growth = 0`,

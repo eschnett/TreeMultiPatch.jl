@@ -23,6 +23,7 @@ module TreeMultiPatch
 
 using TreeAMR
 using TreeAMR: Forest, block_extent, neighbor_keys, patch
+using Base.Cartesian: @ntuple
 
 # The layouts
 export PatchLayout, PolarAnnulus, SevenPatchBall, ThirteenPatchBall, SixPatchShell,

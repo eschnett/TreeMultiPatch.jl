@@ -90,6 +90,10 @@ ci/gate.sh collect --site symmetry --post
   allocation, concrete inferred types. No `Base.setindex` at a run-time
   index, no variable both captured by a closure and reassigned; the
   suite checks the types ("Code structure" in `CODE.md`).
+- **No closure in a map** (`chart_map`, `chart_jacobian`,
+  `chart_hessian` and what they call): `@ntuple` and `ifelse`, not
+  `ntuple`, a local function or a broadcast, and `pick(ξ, k)`, not `ξ[k]`,
+  at a run-time `k`; the suite checks it ("Code structure" in `CODE.md`).
 - **Every map promotes** to the evaluation type and forms its constants
   there, and calls `sincos_local`/`atan_local`, not `sin`/`cos`/`sincos`
   (`CODE.md`, "Number types").

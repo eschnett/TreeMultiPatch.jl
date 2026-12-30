@@ -78,6 +78,18 @@ Rules that span files:
   index into a tuple through `Base.setindex`, or a variable captured by a
   closure and reassigned, infers as `Any` and fails on a device; the
   suite checks the inferred types (`device_tests.jl`).
+- **The maps hold no closure and no run-time index.** What `chart_map`,
+  `chart_jacobian` and `chart_hessian` evaluate is written with
+  `Base.Cartesian.@ntuple`, whose counts are literal, and `ifelse`: no
+  `ntuple`, no local function, no broadcast, and `pick(ξ, k)` for `ξ[k]`.
+  A closure infers and runs, but Julia's inliner leaves a large one as a
+  call, and a device compiler keeps the call: the shells' Hessian, written
+  with closures, left 12 in TreeGeneralizedHarmonic's right-hand side, whose
+  shell point cost 3.48 ns on an H100 against 2.50 ns without them. A
+  run-time index makes a device store the tuple to memory to read it. The
+  suite checks both on every layout (`device_tests.jl`). The atlas's
+  inverse and the frame, which no right-hand side evaluates at every point
+  there, still use `ntuple`.
 - **Every map promotes.** It evaluates in `promote_type(T, eltype(ξ))`,
   with derived constants (`π/(2n₁)`, `2Lc/n`, `2/n`, the grading's `e^α − 1`)
   formed in that type at the call, not stored rounded to `T`. One value
@@ -202,7 +214,8 @@ across `k` (`a = 2Lc/n`),
     ∂_e∂_b x = ∂_eb G f + ∂_e G ∂_b f + ∂_b G ∂_e f
 
 with `∂_j q = −a f_j q³` and `∂_ij q = a²(3 f_i f_j q⁵ − δ_ij q³)` across
-`k` (`shell_jacobian`, `shell_hessian`). The position keeps TreeWaveOLDG's
+`k` (`shell_jacobian`, `shell_hessian`; `shell_second` is `∂_eb G`, formed
+once for each of its six components). The position keeps TreeWaveOLDG's
 expression, `A f + (B/|f|) f`.
 
 The grading is `graded(η, α) -> (ρ, ρ′, ρ″)` and its inverse `ungraded`,
@@ -617,7 +630,7 @@ quadrature.
 | `volume_tests.jl` | `√g` integrates to `π(r1² − r0²)`, `4πR³/3` and `4π(R1³ − R0³)/3` to 1e-13, 1e-12 and 1e-12, the cube to `(2Lc)³`, each layer's shells alike |
 | `symmetric_tests.jl` | every symmetry of the graded seven-patch ball, the graded thirteen-patch ball and the graded six-patch shell: the forest builds and passes its check, with its patches, mirror labels and turn; every glued face one surface, or a turned one the turn's image of the face across, to 1e-12; every point of the full ball, the removed shells' wedges included, folded into a kept box and carried back by the reported symmetry, to 1e-12; `√g` integrating to the kept share of the volume; plain bits and concrete types; the tie rule on all three; and TreeAMR's interpolated ghosts on the reduced seven-patch ball and shell equal to the full ones' to 1e-12 |
 | `unified_tests.jl` | on the annulus, both balls, a graded thirteen-patch ball, the shell, the seven-patch ball under every symmetry, the thirteen-patch ball under the bitant and the shell under the octant and the quarter turn, a vertex set interpolated across the glues at `N = 4`: `unify!` idempotent, on random data that is not unified; an odd variable exactly zero at every copy on every mirror plane after `unify!` and after a fill; a state unified bit for bit through three RK4 steps whose right-hand side, an index-space Laplacian, ends with `unify!(du)`, and not without it, except on the annulus, whose aligned glue gives a point's copies one stencil |
-| `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32` |
+| `device_tests.jl` | every map, `chart_locate` included, in a KernelAbstractions kernel against the host; every map infers a concrete type in `Float32`; the position, the Jacobian and the Hessian of every layout, and of the balls and the shell under the half bitant, leave no call to this package's functions or `ntuple` and no run-time tuple index in Julia's optimized code |
 
 The kernel test runs on the CPU backend in the suite, in `Float64` to
 1e-12 of the host's values: from TreeAMR 0.4 (KernelAbstractions 0.10)
