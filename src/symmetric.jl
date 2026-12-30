@@ -113,7 +113,7 @@ inner_radius(b::SymmetricBall) = inner_radius(b.full)
 # coordinates.
 @inline full_patch(b::SymmetricBall, p) = Int(tuple_pick(b.patch, p))
 @inline full_point(b::SymmetricBall, ξ, p) =
-    (o = tuple_pick(b.offset, p); ntuple(a -> ξ[a] + o[a], Val(3)))
+    (o = tuple_pick(b.offset, p); @ntuple 3 a -> ξ[a] + o[a])
 
 # Entry `i` of a tuple by static recursion, which a device compiles to
 # selects rather than a load from a run-time index.

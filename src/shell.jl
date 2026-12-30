@@ -100,7 +100,7 @@ radial_dimension(::SixPatchShell, p) = first(shell_of(p))
     ξ, R = evalpoint(b, ξ)
     n, m = b.roots
     k, s = shell_of(p)
-    prof = radius_profile(ξ[k], m, convert(R, b.R0), convert(R, b.R1),
+    prof = radius_profile(pick(ξ, k), m, convert(R, b.R0), convert(R, b.R1),
                           convert(R, b.grading))
     return k, shell_face(one(R), n, ξ, k, s), 2 / convert(R, n), prof
 end

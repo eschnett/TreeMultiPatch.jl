@@ -20,4 +20,4 @@ const TEST_FILES = [testfile("map_tests", 10),
                     testfile("volume_tests", 1),
                     testfile("symmetric_tests", 23),
                     testfile("unified_tests", 14),
-                    testfile("device_tests", 2)]
+                    testfile("device_tests", 5)]

@@ -117,3 +117,42 @@ end
     loc = only(Base.return_types(TreeAMR.chart_locate, (typeof(L), ξ)))
     @test loc == Union{Nothing,Tuple{ξ,Int}}
 end
+
+# What Julia's optimizer leaves of `f(args...)` that a device would pay for:
+# calls to functions of this package or to `ntuple`, and reads of a tuple
+# at an index known only at run time.
+function left_over(f, argtypes)
+    code = first(only(code_typed(f, argtypes))).code
+    calls, indices = Symbol[], 0
+    for x in code
+        x isa Expr || continue
+        if x.head === :invoke
+            mi = x.args[1] isa Core.CodeInstance ? x.args[1].def : x.args[1]
+            m = mi.def
+            (m.module === TreeMultiPatch || m.name === :ntuple) && push!(calls, m.name)
+        elseif x.head === :call && x.args[1] isa GlobalRef && x.args[1].name === :getfield
+            x.args[3] isa Union{Core.SSAValue,Core.Argument} && (indices += 1)
+        end
+    end
+    return calls, indices
+end
+
+@testset "The maps leave a device no call and no run-time index: $name, $sym" for (name, layout) in LAYOUTS,
+                                                                                  sym in (:none, :half_bitant)
+    # A closure or a local function in the map, which a device compiler
+    # leaves as a call once it is large: the shells' Hessian had 12 in
+    # TreeGeneralizedHarmonic's right-hand side, and a shell point cost 1.4
+    # times what it does without them. Every value is right either way, so
+    # nothing else in the suite sees it.
+    if sym !== :none
+        layout isa PolarAnnulus && continue
+        iseven(layout.roots[1]) || continue
+        layout = TreeMultiPatch.symmetric(layout, sym)
+    end
+    D = dimension(layout)
+    for f in (TreeAMR.chart_map, TreeAMR.chart_jacobian, TreeAMR.chart_hessian)
+        calls, indices = left_over(f, (typeof(layout), NTuple{D,Float64}, Int))
+        @test calls == Symbol[]
+        @test indices == 0
+    end
+end

@@ -14,6 +14,7 @@
   - [M6 — The six-patch shell](#m6--the-six-patch-shell)
   - [M7 — A graded radius on the thirteen-patch ball](#m7--a-graded-radius-on-the-thirteen-patch-ball)
   - [TreeAMR 0.4](#treeamr-04)
+  - [Maps without closures](#maps-without-closures)
 
 ## Origin
 
@@ -292,3 +293,32 @@ test held the CPU to the host's values within 4 ulps, "the same code on
 the same libm", which no longer holds: the graded seven-patch ball
 came out 4.5 ulps from the host's. The CPU now meets a device's
 `Float64` bound, 1e-12 of the `Float64` values. The version is 0.1.5.
+
+### Maps without closures
+
+2026-12-30. TreeGeneralizedHarmonic measured its right-hand side on the
+thirteen-patch ball on an H100 and found a shell point at 3.48 ns, about
+1.4 ns of it the map: the compiled kernel kept 12 calls into the closures of
+`shell_hessian`, which used `ntuple` and the local functions `ddq` and
+`ddG`. Its prototype of the same terms without closures brought the point
+to 2.50 ns. The maps here were rewritten that way: `@ntuple` and `ifelse`
+for `ntuple`, branches and the cube's broadcast, `shell_second` for `ddG`
+(called for the six components of the symmetric `∂_eb G` rather than nine),
+and `pick` for the run-time `ξ[k]`; `evalpoint` and `SymmetricBall`'s
+`full_point` alike, so that the annulus and the six-patch shell gained it
+too.
+
+No value changed. The old and the new maps agreed bit for bit, signed
+zeros included, in 6.5 million values: both balls and the six-patch shell,
+graded and not, whole and under all seven symmetries, and the annulus, on
+every patch, at random points half a root past the boxes and at nodes, in
+`Float64`, `Float32`, `Float64x2`, `BigFloat` and ForwardDiff's duals over
+`Float64` and `Float64x2`. GPUCompiler's PTX for the Hessian alone went
+from 7 or 8 functions with 52 to 66 calls to one function without a call
+or a stack (the device's `sqrt`, `exp` and `expm1` replaced by inlined
+stand-ins, compiled on a laptop, not run). `device_tests.jl` now asserts
+that Julia's optimized code of the three maps has no call left; on the old
+maps it finds three closures in each shell's Hessian and the run-time
+index. The quick tier's 171,395 assertions passed on the laptop, and the
+kernel test on Metal (1.13.0). The time on a GPU is
+TreeGeneralizedHarmonic's to measure. The version is 0.1.6.

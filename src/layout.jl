@@ -79,10 +79,18 @@ abstract type PatchLayout{D,T} end
 # The number type a map evaluates in at `ξ`, and `ξ` as a tuple of it.
 @inline evaltype(::PatchLayout{D,T}, ξ) where {D,T} =
     promote_type(T, ntuple(d -> typeof(ξ[d]), Val(D))...)
-@inline function evalpoint(layout::PatchLayout{D}, ξ) where {D}
+@inline function evalpoint(layout::PatchLayout{2}, ξ)
     R = evaltype(layout, ξ)
-    return ntuple(d -> convert(R, ξ[d]), Val(D)), R
+    return @ntuple(2, d -> convert(R, ξ[d])), R
 end
+@inline function evalpoint(layout::PatchLayout{3}, ξ)
+    R = evaltype(layout, ξ)
+    return @ntuple(3, d -> convert(R, ξ[d])), R
+end
+
+# Entry `i` of a triple by selects, `i` known only at run time: a device
+# would store the triple to memory to index it.
+@inline pick(t::NTuple{3}, i) = ifelse(i == 1, t[1], ifelse(i == 2, t[2], t[3]))
 
 # `sin` and `cos` of an angle in about `[-π/4, π/2 + π/4]`, and `atan(y,
 # x)` for `x, y ≥ 0`: Base's, which MultiFloats does not have; the
